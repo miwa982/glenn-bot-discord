@@ -40,7 +40,7 @@ try {
   await client.login(process.env.TOKEN);
 
   cropCatalogService
-    .syncFromGameta()
+    .ensureCatalogReady()
     .then(() => marketService.initializeRecords())
     .catch((syncError) => {
       console.warn(

@@ -11,7 +11,13 @@ import {
   MARKET_CUSTOM_IDS,
   MARKET_MESSAGES,
 } from '../../constants/market.js';
-import { cropEmoji, cropName, imageUrl } from '../../features/market/marketService.js';
+import {
+  cropEmoji,
+  cropInfo,
+  cropName,
+  formatPriceChangePct,
+  imageUrl,
+} from '../../features/market/marketService.js';
 import { formatResetTimestamp, getNextMarketReset } from '../../utils/time.js';
 
 /**
@@ -43,23 +49,33 @@ export class MarketView {
     const nextResetUnix = Math.floor(nextReset.getTime() / 1000);
     const nextResetText = formatResetTimestamp(nextReset);
 
+    const info = cropInfo(crop.id);
+    const baseSellPrice = info?.baseSellPrice ?? info?.seedPrice ?? null;
+    const minPrice = info?.marketMinPrice ?? (baseSellPrice ? Math.floor(baseSellPrice / 2) : null);
+    const maxPrice = info?.marketMaxPrice ?? (baseSellPrice ? baseSellPrice * 2 : null);
+    const pctLabel = formatPriceChangePct(crop.price, baseSellPrice);
+
+    const lines = [
+      `🌏 Máy chủ: ${MARKET_CONFIG.SERVER_LABEL}`,
+      baseSellPrice != null ? `💵 Giá bán: **${baseSellPrice} ${MARKET_CONFIG.CURRENCY}**` : null,
+      minPrice != null && maxPrice != null
+        ? `📊 Giá dao động thị trường: **${minPrice} – ${maxPrice} ${MARKET_CONFIG.CURRENCY}**`
+        : null,
+      `💰 Giá cao nhất hiện tại: **${crop.price} ${MARKET_CONFIG.CURRENCY}**${pctLabel ? ` (${pctLabel})` : ''}`,
+      `🏆 Kỷ lục bot ghi nhận: **${crop.record} ${MARKET_CONFIG.CURRENCY}**${recordDateSuffix} • ${MarketView.formatComparison(crop.price, crop.record)}`,
+      `🌍 ${crop.codes.length} hành tinh cùng giá`,
+      `⏳ Cập nhật giá lần tới: **${nextResetText}** (<t:${nextResetUnix}:R>)`,
+      '',
+      `**Mã Trời Sao (${rangeStart}–${rangeEnd}/${crop.codes.length})**`,
+      MarketView.formatCodeBlocks(pageCodes, startIndex),
+    ].filter((line) => line !== null);
+
     return new EmbedBuilder()
       .setColor(BOT_CONFIG.EMBED_COLOR)
       .setTitle(`${titlePrefix} Chợ xanh • ${cropName(crop.id)}`)
       .setURL(MARKET_CONFIG.WEB_URL)
       .setThumbnail(imageUrl(crop.id))
-      .setDescription(
-        [
-          `🌏 Máy chủ: ${MARKET_CONFIG.SERVER_LABEL}`,
-          `💰 Giá cao nhất: **${crop.price} ${MARKET_CONFIG.CURRENCY}**`,
-          `🏆 Kỷ lục bot ghi nhận: **${crop.record} ${MARKET_CONFIG.CURRENCY}**${recordDateSuffix} • ${MarketView.formatComparison(crop.price, crop.record)}`,
-          `🌍 ${crop.codes.length} hành tinh cùng giá`,
-          `⏳ Cập nhật giá lần tới: **${nextResetText}** (<t:${nextResetUnix}:R>)`,
-          '',
-          `**Mã Trời Sao (${rangeStart}–${rangeEnd}/${crop.codes.length})**`,
-          MarketView.formatCodeBlocks(pageCodes, startIndex),
-        ].join('\n'),
-      )
+      .setDescription(lines.join('\n'))
       .setFooter({ text: `Trang ${page + 1}/${pages} • ${MARKET_MESSAGES.FOOTER_NOTE}` })
       .setTimestamp(snapshot.fetchedAt);
   }
@@ -69,13 +85,20 @@ export class MarketView {
       .setCustomId(MARKET_CUSTOM_IDS.CROP_SELECT)
       .setPlaceholder(MARKET_MESSAGES.SELECT_PLACEHOLDER)
       .addOptions(
-        crops.slice(0, MARKET_CONFIG.MAX_SELECT_OPTIONS).map((crop) => ({
-          label: cropName(crop.id),
-          description: `Giá: ${crop.price} ${MARKET_CONFIG.CURRENCY} • Kỷ lục: ${crop.record} • ${crop.codes.length} mã`,
-          value: String(crop.id),
-          emoji: cropEmoji(crop.id),
-          default: crop.id === selectedCropId,
-        })),
+        crops.slice(0, MARKET_CONFIG.MAX_SELECT_OPTIONS).map((crop) => {
+          const info = cropInfo(crop.id);
+          const pctLabel = formatPriceChangePct(
+            crop.price,
+            info?.baseSellPrice ?? info?.seedPrice ?? null,
+          );
+          return {
+            label: cropName(crop.id),
+            description: `Giá: ${crop.price} ${MARKET_CONFIG.CURRENCY}${pctLabel ? ` (${pctLabel})` : ''} • Kỷ lục: ${crop.record} • ${crop.codes.length} mã`,
+            value: String(crop.id),
+            emoji: cropEmoji(crop.id),
+            default: crop.id === selectedCropId,
+          };
+        }),
       );
 
     return new ActionRowBuilder().addComponents(select);

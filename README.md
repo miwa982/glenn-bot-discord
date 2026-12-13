@@ -4,7 +4,8 @@ Bot Discord theo dõi giá **Chợ Xanh (Greenmarket)** tựa game **Petit Plane
 
 ## Tính năng chính
 
-- **`/market`**: Xem giá nông sản cao nhất, so sánh kỷ lục (`Xu`) kèm mốc reset ghi nhận (`HH:mm • DD/MM`), chọn nông sản kèm emoji, phân trang Star Code, làm mới dữ liệu và nút `Lấy mã` tiện sao chép trên cả PC lẫn Mobile.
+- **`/market`**: Xem giá nông sản cao nhất hiện tại, giá bán gốc, khoảng giá dao động, `%` tăng/giảm, so sánh kỷ lục (`Xu`) kèm mốc reset ghi nhận (`HH:mm • DD/MM`), phân trang Star Code, làm mới dữ liệu và nút `Lấy mã` tiện sao chép trên cả PC lẫn Mobile.
+- **`/info crops-price`**: Tra cứu giá bán thường, khoảng giá Chợ Xanh và bảng biến thể đầy đủ của từng nông sản (lưu sẵn trong MongoDB, tự động đồng bộ từ Gameta khi thiếu).
 - **`/timeline`**: Hiển thị đếm ngược thời gian thực tới mốc đổi ngày (`05:00`) và mốc cập nhật giá Chợ Xanh (`11:00` và `19:00`).
 - **`/glenn-config`**: Quản trị viên (`Manage Server`) đăng ký, kiểm tra (`view`) hoặc gỡ (`reset`) channel/thread được phép dùng `/market` và nhận thông báo tự động.
 - **`/help`**: Hiển thị hướng dẫn nhanh toàn bộ lệnh và khung giờ hoạt động của Glenn.

@@ -8,7 +8,18 @@ import cropCatalogService from './cropCatalogService.js';
 
 export const cropName = (id) => cropCatalogService.getCropName(id);
 export const cropEmoji = (id) => cropCatalogService.getCropEmoji(id);
+export const cropInfo = (id) => cropCatalogService.getCropByKey(id);
 export const imageUrl = (id) => `${MARKET_CONFIG.IMAGE_BASE_URL}/${id}.webp`;
+
+export function formatPriceChangePct(marketPrice, baseSellPrice) {
+  if (typeof marketPrice !== 'number' || typeof baseSellPrice !== 'number' || baseSellPrice <= 0) {
+    return null;
+  }
+  const pct = Math.round(((marketPrice - baseSellPrice) / baseSellPrice) * 100);
+  if (pct > 0) return `⬆️ +${pct}%`;
+  if (pct < 0) return `⬇️ ${pct}%`;
+  return '➖ 0%';
+}
 
 /**
  * Fetches, summarizes, and caches Petit Planet greenmarket data and crop price records.

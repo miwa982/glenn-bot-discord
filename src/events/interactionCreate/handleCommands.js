@@ -1,6 +1,13 @@
 import { DISCORD_FLAGS } from '../../constants/bot.js';
 
 export default async function handleCommands(client, interaction) {
+  if (interaction.isAutocomplete()) {
+    const command = client.commands.get(interaction.commandName);
+    if (typeof command?.autocomplete !== 'function') return;
+    await command.autocomplete({ interaction, client }).catch(() => {});
+    return;
+  }
+
   if (!interaction.isChatInputCommand()) return;
 
   const command = client.commands.get(interaction.commandName);

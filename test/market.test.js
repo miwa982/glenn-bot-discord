@@ -13,6 +13,7 @@ import {
 } from '../src/utils/time.js';
 import { VietnamScheduler } from '../src/utils/scheduler.js';
 import { buildTimelineMessage } from '../src/commands/timeline.js';
+import { CropInfoView } from '../src/components/Market/cropInfoEmbed.js';
 
 test('chỉ tổng hợp hành tinh hiện hành, giữ mã đồng giá và loại trùng', () => {
   const planet = (code, current, crops) => ({ code, current, greenmarket: { crops } });
@@ -28,8 +29,16 @@ test('chỉ tổng hợp hành tinh hiện hành, giữ mã đồng giá và lo�
   assert.deepEqual(results, [{ id: 120082, price: 20, codes: ['ASIA-B', 'ASIA-C'] }]);
 });
 
-test('embed so sánh kỷ lục và phân trang mã', () => {
-  cropCatalogService.cropsByItemId.set(120082, { itemId: 120082, name: 'Ớt', emoji: '🌶️' });
+test('embed so sánh kỷ lục, % giá bán và phân trang mã', () => {
+  cropCatalogService.cropsByItemId.set(120082, {
+    _id: '120082',
+    itemId: 120082,
+    name: 'Ớt',
+    emoji: '🌶️',
+    baseSellPrice: 12,
+    marketMinPrice: 6,
+    marketMaxPrice: 24,
+  });
   const snapshot = {
     fetchedAt: Date.now(),
     crops: [{ id: 120082, price: 20, record: 25, codes: ['A', 'B', 'C', 'D', 'E', 'F'] }],
@@ -37,12 +46,16 @@ test('embed so sánh kỷ lục và phân trang mã', () => {
   const first = renderMarket(snapshot, 120082);
   const second = MarketView.render(snapshot, 120082, 1);
   assert.match(first.message.embeds[0].data.title, /🌶️ Chợ xanh • Ớt/);
+  assert.match(first.message.embeds[0].data.description, /💵 Giá bán: \*\*12 Xu\*\*/);
+  assert.match(first.message.embeds[0].data.description, /📊 Giá dao động thị trường: \*\*6 – 24 Xu\*\*/);
+  assert.match(first.message.embeds[0].data.description, /💰 Giá cao nhất hiện tại: \*\*20 Xu\*\* \(⬆️ \+67%\)/);
   assert.match(first.message.embeds[0].data.description, /Thấp hơn kỷ lục 5 Xu/);
   assert.match(first.message.embeds[0].data.description, /⏳ Cập nhật giá (?:lần )?tới: \*\*\d{2}:\d{2} • \d{2}\/\d{2}\*\* \(<t:\d+:R>\)/);
   assert.match(first.message.embeds[0].data.description, /\*\*#1\*\*\n```\nA\n```/);
   assert.match(second.message.embeds[0].data.description, /\*\*#6\*\*\n```\nF\n```/);
   assert.equal(first.message.components.length, 3);
   assert.equal(first.message.components[0].components[0].options[0].data.emoji.name, '🌶️');
+  assert.match(first.message.components[0].components[0].options[0].data.description, /⬆️ \+67%/);
   assert.equal(first.message.components[1].components.length, 4);
   assert.equal(first.message.components[2].components.length, 5);
   assert.equal(second.message.components[2].components.length, 1);
@@ -146,9 +159,13 @@ test('CropCatalogService phân tích HTML và hợp nhất với dữ liệu ite
         stored.push(op.updateOne.update.$set);
       }
     },
+    async updateOne({ _id }, update) {
+      const target = stored.find((doc) => doc._id === _id);
+      if (target && update.$set) Object.assign(target, update.$set);
+    },
     find() {
       return {
-        lean: async () => stored.filter((doc) => doc.itemId !== null),
+        lean: async () => [...stored],
       };
     },
   };
@@ -273,4 +290,51 @@ test('MarketService vô hiệu hóa cache khi vượt qua mốc reset 19:00 GMT+
   const afterReset = await service.getMarket();
   assert.equal(fetchCalls, 2);
   assert.equal(afterReset.crops[0].price, 22);
+});
+
+test('CropCatalogService parse bảng biến thể, ưu tiên DB và CropInfoView hiển thị đầy đủ', async () => {
+  const detailHtml = `
+    <section>
+      <h2>Thu hoạch và giá Cà Chua</h2>
+      <tr><td><img src="/petit-planet/pp/t1.webp"></td><td>Cà Chua Nhỏ Còm\nCòi cọc</td><td>12</td><td>6 đến 24</td></tr>
+      <tr><td><img src="/petit-planet/pp/t2.webp"></td><td>Cà Chua\nThường</td><td>24</td><td>12 đến 48</td></tr>
+      <tr><td><img src="/petit-planet/pp/t3.webp"></td><td>Vua Cà Chua Ánh Cầu Vồng\nCây Trồng Vua Rực Rỡ</td><td>540</td><td>270 đến 1.080</td></tr>
+    </section>
+  `;
+
+  const variants = CropCatalogService.parseCropDetailHtml(detailHtml);
+  assert.equal(variants.length, 3);
+  assert.equal(variants[2].marketMax, 1080);
+
+  const base = CropCatalogService.extractBasePrices(variants);
+  assert.deepEqual(base, { baseSellPrice: 24, marketMinPrice: 12, marketMaxPrice: 48 });
+
+  // DB-first: nếu DB đã có sẵn variants thì ensureCatalogReady() không gọi fetch
+  let fetchCalled = 0;
+  const cachedDoc = {
+    _id: '30220',
+    itemId: 30220,
+    slug: 'tomato',
+    name: 'Cà Chua',
+    emoji: '🍅',
+    ...base,
+    variants,
+  };
+  const catalog = new CropCatalogService({
+    fetchImpl: async () => {
+      fetchCalled += 1;
+      throw new Error('Should not fetch');
+    },
+    cropModel: {
+      find: () => ({ lean: async () => [cachedDoc] }),
+    },
+  });
+
+  await catalog.ensureCatalogReady();
+  assert.equal(fetchCalled, 0);
+
+  const infoView = CropInfoView.render([cachedDoc], '30220', 24);
+  assert.match(infoView.message.embeds[0].data.title, /🍅 Thu hoạch và giá • Cà Chua/);
+  assert.match(infoView.message.embeds[0].data.description, /⭐ \*\*Cà Chua\*\*/);
+  assert.match(infoView.message.embeds[0].data.description, /270 – 1\.080 Xu/);
 });
