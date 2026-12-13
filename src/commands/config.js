@@ -1,6 +1,7 @@
 import {
   ChannelType,
   EmbedBuilder,
+  InteractionContextType,
   PermissionFlagsBits,
   SlashCommandBuilder,
 } from 'discord.js';
@@ -47,6 +48,7 @@ export default {
     .setName('glenn-config')
     .setDescription('Đăng ký channel/thread và cấp quyền hoạt động cho Glenn')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .setContexts(InteractionContextType.Guild)
     .addSubcommand((sub) =>
       sub
         .setName('set-channel')
@@ -85,9 +87,21 @@ export default {
     ),
 
   run: async ({ interaction }) => {
-    if (!interaction.guild) {
+    if (!interaction.guildId) {
       await interaction.reply({
         content: 'Lệnh này chỉ dùng được trong server Discord.',
+        flags: DISCORD_FLAGS.EPHEMERAL,
+      });
+      return;
+    }
+
+    const guild =
+      interaction.guild ??
+      (await interaction.client.guilds.fetch(interaction.guildId).catch(() => null));
+    if (!guild) {
+      await interaction.reply({
+        content:
+          'Glenn chưa có mặt trong server này (có thể bạn đang dùng bot qua User Install). Hãy mời bot vào server với **Guild Install** (`scope=bot applications.commands`) trước nhé!',
         flags: DISCORD_FLAGS.EPHEMERAL,
       });
       return;
@@ -101,7 +115,7 @@ export default {
       if (targetChannel.isThread?.() && !targetChannel.joined) {
         await targetChannel.join().catch(() => {});
       }
-      const me = interaction.guild.members.me ?? (await interaction.guild.members.fetchMe());
+      const me = guild.members.me ?? (await guild.members.fetchMe());
       const permCheck = checkBotChannelPermissions(targetChannel, me);
 
       await setGuildChannel(interaction.guildId, type, targetChannel.id);
@@ -129,10 +143,10 @@ export default {
     }
 
     const config = await getGuildConfig(interaction.guildId);
-    const me = interaction.guild.members.me ?? (await interaction.guild.members.fetchMe());
+    const me = guild.members.me ?? (await guild.members.fetchMe());
     const [marketLine, scheduleLine] = await Promise.all([
-      describeChannel(interaction.guild, me, '🌿 Kênh `/market`', config?.marketChannelId),
-      describeChannel(interaction.guild, me, '⏰ Kênh thông báo lịch', config?.scheduleChannelId),
+      describeChannel(guild, me, '🌿 Kênh `/market`', config?.marketChannelId),
+      describeChannel(guild, me, '⏰ Kênh thông báo lịch', config?.scheduleChannelId),
     ]);
 
     const embed = new EmbedBuilder()
