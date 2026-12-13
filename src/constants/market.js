@@ -1,0 +1,41 @@
+export const MARKET_CONFIG = Object.freeze({
+  SERVER: 'asia',
+  SERVER_LABEL: 'Châu Á',
+  CURRENCY: 'Dough',
+  API_URL: 'https://gameta.gg/petit-planet/api/planets/market?server=asia',
+  WEB_URL: 'https://gameta.gg/petit-planet/vi/greenmarket/',
+  IMAGE_BASE_URL: 'https://gameta.gg/petit-planet/_ipx/q_80&fit_inside&s_60x60/planets/i',
+  STAR_CODE_PATTERN: /^ASIA-[A-Z0-9]+$/,
+  FETCH_TIMEOUT_MS: 20_000,
+  CACHE_TTL_MS: 60_000,
+  MAX_SNAPSHOT_AGE_MS: 6 * 60 * 60_000,
+  PAGE_SIZE: 5,
+  MAX_SELECT_OPTIONS: 25,
+});
+
+export const KNOWN_CROPS = Object.freeze([30215, 30220, 120138, 120027, 120082]);
+
+export const CROP_NAMES = Object.freeze({
+  120082: 'Ớt',
+  120138: 'Cà rốt',
+});
+
+export const MARKET_CUSTOM_IDS = Object.freeze({
+  CROP_SELECT: 'market:crop',
+  PREV_PAGE: 'market:previous',
+  NEXT_PAGE: 'market:next',
+  CODE_PREFIX: 'market:code:',
+});
+
+export const MARKET_MESSAGES = Object.freeze({
+  COMMAND_NAME: 'market',
+  COMMAND_DESCRIPTION: 'Xem giá chợ xanh cao nhất',
+  SELECT_PLACEHOLDER: 'Chọn nông sản',
+  PREV_BUTTON: '◀ Trước',
+  NEXT_BUTTON: 'Sau ▶',
+  EXPIRED_SNAPSHOT: 'Dữ liệu đã quá 6 giờ. Hãy chạy lại /market.',
+  LOAD_ERROR: 'Không thể lấy dữ liệu chợ xanh. Vui lòng thử lại sau.',
+  INVALID_RESPONSE: 'Phản hồi Gameta không đầy đủ hoặc không hợp lệ',
+  NO_VALID_DATA: 'Không có dữ liệu chợ hợp lệ',
+  FOOTER_NOTE: 'Dữ liệu do cộng đồng chia sẻ',
+});

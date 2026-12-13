@@ -1,0 +1,18 @@
+{
+  "name": "glenn-bot-discord",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node --check src/index.js",
+    "test": "node --test"
+  },
+  "engines": { "node": "22.x" },
+  "dependencies": {
+    "discord.js": "^14.24.2",
+    "dotenv": "^17.2.1",
+    "mongoose": "^8.18.0"
+  }
+}
