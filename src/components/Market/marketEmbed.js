@@ -12,7 +12,7 @@ import {
   MARKET_MESSAGES,
 } from '../../constants/market.js';
 import { cropEmoji, cropName, imageUrl } from '../../features/market/marketService.js';
-import { formatResetTimestamp } from '../../utils/time.js';
+import { formatResetTimestamp, getNextMarketReset } from '../../utils/time.js';
 
 /**
  * Builds Discord embeds and interactive components for the /market command.
@@ -39,6 +39,9 @@ export class MarketView {
     const titlePrefix = typeof emoji === 'string' ? emoji : '🌿';
     const recordedTimeText = formatResetTimestamp(crop.recordedAt);
     const recordDateSuffix = recordedTimeText ? ` (${recordedTimeText})` : '';
+    const nextReset = getNextMarketReset(snapshot.fetchedAt);
+    const nextResetUnix = Math.floor(nextReset.getTime() / 1000);
+    const nextResetText = formatResetTimestamp(nextReset);
 
     return new EmbedBuilder()
       .setColor(BOT_CONFIG.EMBED_COLOR)
@@ -51,6 +54,7 @@ export class MarketView {
           `💰 Giá cao nhất: **${crop.price} ${MARKET_CONFIG.CURRENCY}**`,
           `🏆 Kỷ lục bot ghi nhận: **${crop.record} ${MARKET_CONFIG.CURRENCY}**${recordDateSuffix} • ${MarketView.formatComparison(crop.price, crop.record)}`,
           `🌍 ${crop.codes.length} hành tinh cùng giá`,
+          `⏳ Cập nhật giá lần tới: **${nextResetText}** (<t:${nextResetUnix}:R>)`,
           '',
           `**Mã Trời Sao (${rangeStart}–${rangeEnd}/${crop.codes.length})**`,
           MarketView.formatCodeBlocks(pageCodes, startIndex),

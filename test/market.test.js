@@ -38,6 +38,7 @@ test('embed so sánh kỷ lục và phân trang mã', () => {
   const second = MarketView.render(snapshot, 120082, 1);
   assert.match(first.message.embeds[0].data.title, /🌶️ Chợ xanh • Ớt/);
   assert.match(first.message.embeds[0].data.description, /Thấp hơn kỷ lục 5 Xu/);
+  assert.match(first.message.embeds[0].data.description, /⏳ Cập nhật giá tới: \*\*\d{2}:\d{2} • \d{2}\/\d{2}\*\* \(<t:\d+:R>\)/);
   assert.match(first.message.embeds[0].data.description, /\*\*#1\*\*\n```\nA\n```/);
   assert.match(second.message.embeds[0].data.description, /\*\*#6\*\*\n```\nF\n```/);
   assert.equal(first.message.components.length, 3);
