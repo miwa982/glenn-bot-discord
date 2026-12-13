@@ -33,11 +33,11 @@ export class MarketView {
 
   static formatCodeBlocks(pageCodes, startIndex) {
     return pageCodes
-      .map((code, index) => `**#${startIndex + index + 1}**\n\`\`\`\n${code}\n\`\`\``)
+      .map((code, index) => `**#${startIndex + index + 1}** \`\`\`${code}\`\`\``)
       .join('\n');
   }
 
-  static buildEmbed(crop, snapshot, page, pages, pageCodes) {
+  static buildEmbed(crop, snapshot, page, pages, pageCodes, visibleCount) {
     const startIndex = page * MARKET_CONFIG.PAGE_SIZE;
     const rangeStart = startIndex + 1;
     const rangeEnd = startIndex + pageCodes.length;
@@ -55,6 +55,9 @@ export class MarketView {
     const maxPrice = info?.marketMaxPrice ?? (baseSellPrice ? baseSellPrice * 2 : null);
     const pctLabel = formatPriceChangePct(crop.price, baseSellPrice);
 
+    const totalSuffix =
+      crop.codes.length > visibleCount ? ` • Tổng ${crop.codes.length}` : '';
+
     const lines = [
       `🌏 Máy chủ: ${MARKET_CONFIG.SERVER_LABEL}`,
       baseSellPrice != null ? `💵 Giá bán: **${baseSellPrice} ${MARKET_CONFIG.CURRENCY}**` : null,
@@ -66,7 +69,7 @@ export class MarketView {
       `🌍 ${crop.codes.length} hành tinh cùng giá`,
       `⏳ Cập nhật giá lần tới: **${nextResetText}** (<t:${nextResetUnix}:R>)`,
       '',
-      `**Mã Trời Sao (${rangeStart}–${rangeEnd}/${crop.codes.length})**`,
+      `**Mã Trời Sao (${rangeStart}–${rangeEnd}/${visibleCount}${totalSuffix})**`,
       MarketView.formatCodeBlocks(pageCodes, startIndex),
     ].filter((line) => line !== null);
 
@@ -104,7 +107,7 @@ export class MarketView {
     return new ActionRowBuilder().addComponents(select);
   }
 
-  static buildNavigationRow(page, pages) {
+  static buildNavigationRow(page, pages, showAll, hasMore) {
     return new ActionRowBuilder().addComponents(
       new ButtonBuilder()
         .setCustomId(MARKET_CUSTOM_IDS.PREV_PAGE)
@@ -125,37 +128,36 @@ export class MarketView {
         .setCustomId(MARKET_CUSTOM_IDS.REFRESH)
         .setLabel(MARKET_MESSAGES.REFRESH_BUTTON)
         .setStyle(ButtonStyle.Primary),
+      new ButtonBuilder()
+        .setCustomId(MARKET_CUSTOM_IDS.TOGGLE_ALL)
+        .setLabel(showAll ? MARKET_MESSAGES.COLLAPSE_BUTTON : MARKET_MESSAGES.SHOW_ALL_BUTTON)
+        .setStyle(showAll ? ButtonStyle.Secondary : ButtonStyle.Success)
+        .setDisabled(!hasMore),
     );
   }
 
-  static buildCodeButtonsRow(pageCodes, page) {
-    const startIndex = page * MARKET_CONFIG.PAGE_SIZE;
-    return new ActionRowBuilder().addComponents(
-      pageCodes.map((code, index) =>
-        new ButtonBuilder()
-          .setCustomId(`${MARKET_CUSTOM_IDS.CODE_PREFIX}${code}`)
-          .setLabel(`Lấy mã ${startIndex + index + 1}`)
-          .setStyle(ButtonStyle.Primary),
-      ),
-    );
-  }
-
-  static render(snapshot, selectedId, requestedPage = 0) {
+  static render(snapshot, selectedId, requestedPage = 0, { showAll = false } = {}) {
     const crop = snapshot.crops.find((item) => item.id === selectedId) ?? snapshot.crops[0];
-    const pages = Math.max(1, Math.ceil(crop.codes.length / MARKET_CONFIG.PAGE_SIZE));
+    const hasMore = crop.codes.length > MARKET_CONFIG.DEFAULT_PREVIEW_LIMIT;
+    const visibleCodes = showAll
+      ? crop.codes
+      : crop.codes.slice(0, MARKET_CONFIG.DEFAULT_PREVIEW_LIMIT);
+    const pages = Math.max(1, Math.ceil(visibleCodes.length / MARKET_CONFIG.PAGE_SIZE));
     const page = Math.max(0, Math.min(requestedPage, pages - 1));
     const start = page * MARKET_CONFIG.PAGE_SIZE;
-    const pageCodes = crop.codes.slice(start, start + MARKET_CONFIG.PAGE_SIZE);
+    const pageCodes = visibleCodes.slice(start, start + MARKET_CONFIG.PAGE_SIZE);
 
     return {
       page,
       cropId: crop.id,
+      showAll,
       message: {
-        embeds: [MarketView.buildEmbed(crop, snapshot, page, pages, pageCodes)],
+        embeds: [
+          MarketView.buildEmbed(crop, snapshot, page, pages, pageCodes, visibleCodes.length),
+        ],
         components: [
           MarketView.buildSelectRow(snapshot.crops, crop.id),
-          MarketView.buildNavigationRow(page, pages),
-          MarketView.buildCodeButtonsRow(pageCodes, page),
+          MarketView.buildNavigationRow(page, pages, showAll, hasMore),
         ],
       },
     };

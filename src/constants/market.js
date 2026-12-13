@@ -11,7 +11,8 @@ export const MARKET_CONFIG = Object.freeze({
   FETCH_TIMEOUT_MS: 20_000,
   CACHE_TTL_MS: 60_000,
   MAX_SNAPSHOT_AGE_MS: 6 * 60 * 60_000,
-  PAGE_SIZE: 5,
+  PAGE_SIZE: 3,
+  DEFAULT_PREVIEW_LIMIT: 10,
   MAX_SELECT_OPTIONS: 25,
 });
 
@@ -21,7 +22,7 @@ export const MARKET_CUSTOM_IDS = Object.freeze({
   PAGE_INFO: 'market:page_info',
   NEXT_PAGE: 'market:next',
   REFRESH: 'market:refresh',
-  CODE_PREFIX: 'market:code:',
+  TOGGLE_ALL: 'market:all',
 });
 
 export const MARKET_MESSAGES = Object.freeze({
@@ -31,9 +32,11 @@ export const MARKET_MESSAGES = Object.freeze({
   PREV_BUTTON: '◀ Trước',
   NEXT_BUTTON: 'Sau ▶',
   REFRESH_BUTTON: '🔄 Làm mới',
+  SHOW_ALL_BUTTON: '📋 Lấy tất cả',
+  COLLAPSE_BUTTON: '🔽 Thu gọn',
   EXPIRED_SNAPSHOT: 'Dữ liệu đã quá 6 giờ. Hãy bấm Làm mới hoặc chạy lại /market.',
   LOAD_ERROR: 'Không thể lấy dữ liệu chợ xanh. Vui lòng thử lại sau.',
   INVALID_RESPONSE: 'Phản hồi Gameta không đầy đủ hoặc không hợp lệ',
   NO_VALID_DATA: 'Không có dữ liệu chợ hợp lệ',
-  FOOTER_NOTE: 'Bấm biểu tượng Copy ở góc mỗi mã • Dữ liệu cộng đồng',
+  FOOTER_NOTE: 'Dữ liệu cộng đồng',
 });

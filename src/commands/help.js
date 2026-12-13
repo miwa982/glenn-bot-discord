@@ -19,7 +19,7 @@ export default {
           value: [
             '`/market` → Xem giá thu mua nông sản cao nhất hiện tại trên máy chủ **Châu Á** kèm **Mã Trời Sao**.',
             '• **So sánh giá & %:** Hiển thị giá bán gốc, khoảng giá dao động, `%` tăng/giảm và kỷ lục (`Xu`).',
-            '• **Copy mã dễ dàng:** Bấm biểu tượng Copy ở góc khối mã (PC) hoặc bấm nút **`Lấy mã`** (Mobile).',
+            '• **Xem mã gọn gàng:** Mặc định hiện 10 mã đầu (3 mã/trang); bấm **`📋 Lấy tất cả`** để xem toàn bộ danh sách.',
             '• **Kỷ lục bot:** Lưu giá cao nhất kèm mốc reset gần nhất (`11:00` hoặc `19:00`).',
           ].join('\n'),
           inline: false,

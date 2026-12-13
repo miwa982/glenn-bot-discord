@@ -29,7 +29,7 @@ test('chỉ tổng hợp hành tinh hiện hành, giữ mã đồng giá và lo�
   assert.deepEqual(results, [{ id: 120082, price: 20, codes: ['ASIA-B', 'ASIA-C'] }]);
 });
 
-test('embed so sánh kỷ lục, % giá bán và phân trang mã', () => {
+test('embed so sánh kỷ lục, % giá bán, 3 mã/trang và nút Lấy tất cả', () => {
   cropCatalogService.cropsByItemId.set(120082, {
     _id: '120082',
     itemId: 120082,
@@ -39,27 +39,38 @@ test('embed so sánh kỷ lục, % giá bán và phân trang mã', () => {
     marketMinPrice: 6,
     marketMaxPrice: 24,
   });
+  const codes = Array.from({ length: 12 }, (_, i) => `ASIA-${i + 1}`);
   const snapshot = {
     fetchedAt: Date.now(),
-    crops: [{ id: 120082, price: 20, record: 25, codes: ['A', 'B', 'C', 'D', 'E', 'F'] }],
+    crops: [{ id: 120082, price: 20, record: 25, codes }],
   };
-  const first = renderMarket(snapshot, 120082);
-  const second = MarketView.render(snapshot, 120082, 1);
-  assert.match(first.message.embeds[0].data.title, /🌶️ Chợ xanh • Ớt/);
-  assert.match(first.message.embeds[0].data.description, /💵 Giá bán: \*\*12 Xu\*\*/);
-  assert.match(first.message.embeds[0].data.description, /📊 Giá dao động thị trường: \*\*6 – 24 Xu\*\*/);
-  assert.match(first.message.embeds[0].data.description, /💰 Giá cao nhất hiện tại: \*\*20 Xu\*\* \(⬆️ \+67%\)/);
-  assert.match(first.message.embeds[0].data.description, /Thấp hơn kỷ lục 5 Xu/);
-  assert.match(first.message.embeds[0].data.description, /⏳ Cập nhật giá (?:lần )?tới: \*\*\d{2}:\d{2} • \d{2}\/\d{2}\*\* \(<t:\d+:R>\)/);
-  assert.match(first.message.embeds[0].data.description, /\*\*#1\*\*\n```\nA\n```/);
-  assert.match(second.message.embeds[0].data.description, /\*\*#6\*\*\n```\nF\n```/);
-  assert.equal(first.message.components.length, 3);
-  assert.equal(first.message.components[0].components[0].options[0].data.emoji.name, '🌶️');
-  assert.match(first.message.components[0].components[0].options[0].data.description, /⬆️ \+67%/);
-  assert.equal(first.message.components[1].components.length, 4);
-  assert.equal(first.message.components[2].components.length, 5);
-  assert.equal(second.message.components[2].components.length, 1);
-  assert.equal(second.page, 1);
+
+  const previewFirst = renderMarket(snapshot, 120082);
+  const previewLast = MarketView.render(snapshot, 120082, 3);
+  const allLast = MarketView.render(snapshot, 120082, 3, { showAll: true });
+
+  assert.match(previewFirst.message.embeds[0].data.title, /🌶️ Chợ xanh • Ớt/);
+  assert.match(previewFirst.message.embeds[0].data.description, /💵 Giá bán: \*\*12 Xu\*\*/);
+  assert.match(previewFirst.message.embeds[0].data.description, /📊 Giá dao động thị trường: \*\*6 – 24 Xu\*\*/);
+  assert.match(previewFirst.message.embeds[0].data.description, /💰 Giá cao nhất hiện tại: \*\*20 Xu\*\* \(⬆️ \+67%\)/);
+  assert.match(previewFirst.message.embeds[0].data.description, /Thấp hơn kỷ lục 5 Xu/);
+  assert.match(previewFirst.message.embeds[0].data.description, /⏳ Cập nhật giá (?:lần )?tới: \*\*\d{2}:\d{2} • \d{2}\/\d{2}\*\* \(<t:\d+:R>\)/);
+  assert.match(previewFirst.message.embeds[0].data.description, /\*\*#1\*\* ```ASIA-1```/);
+  assert.match(previewFirst.message.embeds[0].data.description, /Mã Trời Sao \(1–3\/10 • Tổng 12\)/);
+
+  // Trang 4 của chế độ mặc định (10 mã) chỉ có #10
+  assert.match(previewLast.message.embeds[0].data.description, /\*\*#10\*\* ```ASIA-10```/);
+  assert.doesNotMatch(previewLast.message.embeds[0].data.description, /ASIA-11/);
+
+  // Khi bật Lấy tất cả thì trang 4 có đủ #10, #11, #12
+  assert.match(allLast.message.embeds[0].data.description, /\*\*#12\*\* ```ASIA-12```/);
+
+  assert.equal(previewFirst.message.components.length, 2);
+  assert.equal(previewFirst.message.components[0].components[0].options[0].data.emoji.name, '🌶️');
+  assert.match(previewFirst.message.components[0].components[0].options[0].data.description, /⬆️ \+67%/);
+  assert.equal(previewFirst.message.components[1].components.length, 5);
+  assert.equal(previewFirst.message.components[1].components[4].data.label, '📋 Lấy tất cả');
+  assert.equal(allLast.message.components[1].components[4].data.label, '🔽 Thu gọn');
 });
 
 test('MarketService lưu kỷ lục kèm mốc reset và dùng cache trong 60 giây', async () => {

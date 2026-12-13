@@ -18,20 +18,11 @@ export function attachMarketCollector(message, initialSnapshot, initialState) {
 
   collector.on('collect', async (component) => {
     try {
-      if (component.customId.startsWith(MARKET_CUSTOM_IDS.CODE_PREFIX)) {
-        const code = component.customId.slice(MARKET_CUSTOM_IDS.CODE_PREFIX.length);
-        await component.reply({
-          content: code,
-          flags: DISCORD_FLAGS.EPHEMERAL,
-        });
-        return;
-      }
-
       if (component.customId === MARKET_CUSTOM_IDS.REFRESH) {
         await component.deferUpdate();
         try {
           snapshot = await marketService.getMarket({ forceRefresh: true });
-          state = MarketView.render(snapshot, state.cropId, state.page);
+          state = MarketView.render(snapshot, state.cropId, state.page, { showAll: state.showAll });
           await component.editReply(state.message);
         } catch (refreshError) {
           console.error('Lỗi làm mới chợ:', refreshError.message);
@@ -50,16 +41,20 @@ export function attachMarketCollector(message, initialSnapshot, initialState) {
         return;
       }
 
-      const selectedCropId =
-        component.customId === MARKET_CUSTOM_IDS.CROP_SELECT
-          ? Number(component.values[0])
-          : state.cropId;
-      const nextPage =
-        component.customId === MARKET_CUSTOM_IDS.CROP_SELECT
-          ? 0
-          : state.page + (component.customId === MARKET_CUSTOM_IDS.NEXT_PAGE ? 1 : -1);
+      if (component.customId === MARKET_CUSTOM_IDS.TOGGLE_ALL) {
+        state = MarketView.render(snapshot, state.cropId, 0, { showAll: !state.showAll });
+        await component.update(state.message);
+        return;
+      }
 
-      state = MarketView.render(snapshot, selectedCropId, nextPage);
+      const isSelect = component.customId === MARKET_CUSTOM_IDS.CROP_SELECT;
+      const selectedCropId = isSelect ? Number(component.values[0]) : state.cropId;
+      const showAll = isSelect ? false : state.showAll;
+      const nextPage = isSelect
+        ? 0
+        : state.page + (component.customId === MARKET_CUSTOM_IDS.NEXT_PAGE ? 1 : -1);
+
+      state = MarketView.render(snapshot, selectedCropId, nextPage, { showAll });
       await component.update(state.message);
     } catch (error) {
       console.error('Lỗi thao tác chợ:', error.message);
