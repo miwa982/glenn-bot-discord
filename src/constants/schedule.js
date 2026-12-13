@@ -10,7 +10,7 @@ export const SCHEDULE_BREAKPOINTS = Object.freeze([
     minute: 0,
     includeMarket: false,
     message:
-      '@everyone 🐿️ *Chíp chíp!* 05:00 sáng rồi nè! Nhiệm vụ ngày mới, hoạt động thường nhật, tiệm của Glenn và **cửa hàng Loomix (24h)** vừa làm mới xong xuôi! Nhớ tích đủ dấu chân mua Mỏ Neo Sao đi Biển Sao nha cả nhà ơi~ ✨🌰',
+      '🐿️ *Chíp chíp!* 05:00 sáng rồi nè! Nhiệm vụ ngày mới, hoạt động thường nhật, tiệm của Glenn và **cửa hàng Loomix (24h)** vừa làm mới xong xuôi! Nhớ tích đủ dấu chân mua Mỏ Neo Sao đi Biển Sao nha cả nhà ơi~ ✨🌰',
   },
   {
     id: 'market-noon',
@@ -18,7 +18,7 @@ export const SCHEDULE_BREAKPOINTS = Object.freeze([
     minute: 0,
     includeMarket: true,
     message:
-      '@everyone 🐿️ *Ting ting!* 11:00 trưa tới rồi! **Chợ Xanh** vừa đổi giá nông sản mới tinh đó, Glenn bày sẵn bảng giá bên dưới cho cả nhà xem luôn nè~ 🌿💰',
+      '🐿️ *Ting ting!* 11:00 trưa tới rồi! **Chợ Xanh** vừa đổi giá nông sản mới tinh đó, Glenn bày sẵn bảng giá bên dưới cho cả nhà xem luôn nè~ 🌿💰',
   },
   {
     id: 'market-evening',
@@ -26,6 +26,6 @@ export const SCHEDULE_BREAKPOINTS = Object.freeze([
     minute: 0,
     includeMarket: true,
     message:
-      '@everyone 🐿️ *Chíp chíp!* 19:00 tối điểm giờ vàng! **Chợ Xanh** vừa cập nhật giá đợt tối rồi nè, cùng Glenn xem ngay nông sản nào đang được giá đỉnh nha~ 🌟🧺',
+      '🐿️ *Chíp chíp!* 19:00 tối điểm giờ vàng! **Chợ Xanh** vừa cập nhật giá đợt tối rồi nè, cùng Glenn xem ngay nông sản nào đang được giá đỉnh nha~ 🌟🧺',
   },
 ]);
