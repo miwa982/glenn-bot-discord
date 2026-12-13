@@ -2,12 +2,14 @@ import { config } from 'dotenv';
 import { Client, GatewayIntentBits } from 'discord.js';
 import mongoose from 'mongoose';
 import { BOT_CONFIG } from './constants/bot.js';
+import cropCatalogService from './features/market/cropCatalogService.js';
 import marketService from './features/market/marketService.js';
 import commandHandler from './handlers/commandHandler.js';
 import eventHandler from './handlers/eventHandler.js';
-import { logStartupError, validateEnv } from './utils/env.js';
+import { expandEnvVars, logStartupError, validateEnv } from './utils/env.js';
 
 config();
+expandEnvVars();
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds],
@@ -33,8 +35,19 @@ try {
   });
   console.log('Đã kết nối MongoDB.');
 
+  await cropCatalogService.loadFromDb();
   await marketService.initializeRecords();
   await client.login(process.env.TOKEN);
+
+  cropCatalogService
+    .syncFromGameta()
+    .then(() => marketService.initializeRecords())
+    .catch((syncError) => {
+      console.warn(
+        '⚠️ Không thể đồng bộ danh mục nông sản từ Gameta, tiếp tục dùng dữ liệu DB hiện có:',
+        syncError.message,
+      );
+    });
 } catch (error) {
   logStartupError(error);
   client.destroy();

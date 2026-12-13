@@ -1,9 +1,11 @@
 export const MARKET_CONFIG = Object.freeze({
   SERVER: 'asia',
   SERVER_LABEL: 'Châu Á',
-  CURRENCY: 'Dough',
+  CURRENCY: 'Xu',
   API_URL: 'https://gameta.gg/petit-planet/api/planets/market?server=asia',
   WEB_URL: 'https://gameta.gg/petit-planet/vi/greenmarket/',
+  CROPS_CATALOG_URL: 'https://gameta.gg/petit-planet/vi/crops/',
+  CROPS_DATA_URL: 'https://gameta.gg/petit-planet/data/planets/vi.json',
   IMAGE_BASE_URL: 'https://gameta.gg/petit-planet/_ipx/q_80&fit_inside&s_60x60/planets/i',
   STAR_CODE_PATTERN: /^ASIA-[A-Z0-9]+$/,
   FETCH_TIMEOUT_MS: 20_000,
@@ -13,17 +15,12 @@ export const MARKET_CONFIG = Object.freeze({
   MAX_SELECT_OPTIONS: 25,
 });
 
-export const KNOWN_CROPS = Object.freeze([30215, 30220, 120138, 120027, 120082]);
-
-export const CROP_NAMES = Object.freeze({
-  120082: 'Ớt',
-  120138: 'Cà rốt',
-});
-
 export const MARKET_CUSTOM_IDS = Object.freeze({
   CROP_SELECT: 'market:crop',
   PREV_PAGE: 'market:previous',
+  PAGE_INFO: 'market:page_info',
   NEXT_PAGE: 'market:next',
+  REFRESH: 'market:refresh',
   CODE_PREFIX: 'market:code:',
 });
 
@@ -33,9 +30,10 @@ export const MARKET_MESSAGES = Object.freeze({
   SELECT_PLACEHOLDER: 'Chọn nông sản',
   PREV_BUTTON: '◀ Trước',
   NEXT_BUTTON: 'Sau ▶',
-  EXPIRED_SNAPSHOT: 'Dữ liệu đã quá 6 giờ. Hãy chạy lại /market.',
+  REFRESH_BUTTON: '🔄 Làm mới',
+  EXPIRED_SNAPSHOT: 'Dữ liệu đã quá 6 giờ. Hãy bấm Làm mới hoặc chạy lại /market.',
   LOAD_ERROR: 'Không thể lấy dữ liệu chợ xanh. Vui lòng thử lại sau.',
   INVALID_RESPONSE: 'Phản hồi Gameta không đầy đủ hoặc không hợp lệ',
   NO_VALID_DATA: 'Không có dữ liệu chợ hợp lệ',
-  FOOTER_NOTE: 'Dữ liệu do cộng đồng chia sẻ',
+  FOOTER_NOTE: 'Bấm biểu tượng Copy ở góc mỗi mã • Dữ liệu cộng đồng',
 });

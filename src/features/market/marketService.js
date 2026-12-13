@@ -1,12 +1,13 @@
 import {
-  CROP_NAMES,
-  KNOWN_CROPS,
   MARKET_CONFIG,
   MARKET_MESSAGES,
 } from '../../constants/market.js';
 import MarketRecord from '../../db/Market/marketRecordSchema.js';
+import { getNearestMarketReset } from '../../utils/time.js';
+import cropCatalogService from './cropCatalogService.js';
 
-export const cropName = (id) => CROP_NAMES[id] ?? `Nông sản #${id}`;
+export const cropName = (id) => cropCatalogService.getCropName(id);
+export const cropEmoji = (id) => cropCatalogService.getCropEmoji(id);
 export const imageUrl = (id) => `${MARKET_CONFIG.IMAGE_BASE_URL}/${id}.webp`;
 
 /**
@@ -63,17 +64,32 @@ export class MarketService {
       .map((crop) => ({ ...crop, codes: [...crop.codes].sort() }));
   }
 
+  belongsToCurrentCycle(fetchedAt = this.snapshot?.fetchedAt) {
+    if (typeof fetchedAt !== 'number') return false;
+    return fetchedAt >= getNearestMarketReset(this.now()).getTime();
+  }
+
   isSnapshotFresh(fetchedAt = this.snapshot?.fetchedAt) {
-    return typeof fetchedAt === 'number' && this.now() - fetchedAt < MARKET_CONFIG.CACHE_TTL_MS;
+    return (
+      typeof fetchedAt === 'number' &&
+      this.belongsToCurrentCycle(fetchedAt) &&
+      this.now() - fetchedAt < MARKET_CONFIG.CACHE_TTL_MS
+    );
   }
 
   isSnapshotUsable(fetchedAt = this.snapshot?.fetchedAt) {
-    return typeof fetchedAt === 'number' && this.now() - fetchedAt <= MARKET_CONFIG.MAX_SNAPSHOT_AGE_MS;
+    return (
+      typeof fetchedAt === 'number' &&
+      this.belongsToCurrentCycle(fetchedAt) &&
+      this.now() - fetchedAt <= MARKET_CONFIG.MAX_SNAPSHOT_AGE_MS
+    );
   }
 
-  async initializeRecords() {
+  async initializeRecords(cropIds = cropCatalogService.getMarketCropIds()) {
+    if (!cropIds.length) return;
+
     await Promise.all(
-      KNOWN_CROPS.map((id) =>
+      cropIds.map((id) =>
         this.recordModel.updateOne(
           { _id: MarketService.recordKey(id) },
           { $setOnInsert: { highestPrice: 0 } },
@@ -83,8 +99,8 @@ export class MarketService {
     );
   }
 
-  async getMarket() {
-    if (this.snapshot && this.isSnapshotFresh()) return this.snapshot;
+  async getMarket({ forceRefresh = false } = {}) {
+    if (!forceRefresh && this.snapshot && this.isSnapshotFresh()) return this.snapshot;
     if (this.pending) return this.pending;
 
     this.pending = (async () => {
@@ -106,26 +122,64 @@ export class MarketService {
         const crops = MarketService.summarize(data.planets);
         if (!crops.length) throw new Error(MARKET_MESSAGES.NO_VALID_DATA);
 
-        await Promise.all(
-          crops.map((crop) =>
-            this.recordModel.updateOne(
-              { _id: MarketService.recordKey(crop.id) },
-              { $max: { highestPrice: crop.price } },
-              { upsert: true },
-            ),
-          ),
+        const hasUnknownCrop = crops.some(
+          (crop) => !cropCatalogService.cropsByItemId.has(crop.id),
         );
+        if (hasUnknownCrop) {
+          await cropCatalogService.syncFromGameta().catch(() => {});
+        }
 
         const keys = crops.map((crop) => MarketService.recordKey(crop.id));
+        const existingRecords = await this.recordModel.find({ _id: { $in: keys } }).lean();
+        const existingById = new Map(existingRecords.map((record) => [record._id, record]));
+        const resetAt = getNearestMarketReset(this.now());
+
+        await Promise.all(
+          crops.map((crop) => {
+            const key = MarketService.recordKey(crop.id);
+            const existing = existingById.get(key);
+            const currentBest = existing?.highestPrice ?? 0;
+
+            if (crop.price > currentBest) {
+              return this.recordModel.updateOne(
+                { _id: key },
+                { $set: { highestPrice: crop.price, recordedAt: resetAt } },
+                { upsert: true },
+              );
+            }
+
+            if (!existing) {
+              return this.recordModel.updateOne(
+                { _id: key },
+                { $setOnInsert: { highestPrice: crop.price, recordedAt: crop.price > 0 ? resetAt : null } },
+                { upsert: true },
+              );
+            }
+
+            if (existing.highestPrice > 0 && !existing.recordedAt) {
+              return this.recordModel.updateOne(
+                { _id: key },
+                { $set: { recordedAt: resetAt } },
+              );
+            }
+
+            return Promise.resolve();
+          }),
+        );
+
         const records = await this.recordModel.find({ _id: { $in: keys } }).lean();
-        const byId = new Map(records.map((record) => [record._id, record.highestPrice]));
+        const byId = new Map(records.map((record) => [record._id, record]));
 
         this.snapshot = {
           fetchedAt: this.now(),
-          crops: crops.map((crop) => ({
-            ...crop,
-            record: byId.get(MarketService.recordKey(crop.id)) ?? 0,
-          })),
+          crops: crops.map((crop) => {
+            const record = byId.get(MarketService.recordKey(crop.id));
+            return {
+              ...crop,
+              record: record?.highestPrice ?? 0,
+              recordedAt: record?.recordedAt ?? null,
+            };
+          }),
         };
         return this.snapshot;
       } catch (error) {

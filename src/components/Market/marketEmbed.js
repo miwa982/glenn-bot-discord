@@ -11,7 +11,8 @@ import {
   MARKET_CUSTOM_IDS,
   MARKET_MESSAGES,
 } from '../../constants/market.js';
-import { cropName, imageUrl } from '../../features/market/marketService.js';
+import { cropEmoji, cropName, imageUrl } from '../../features/market/marketService.js';
+import { formatResetTimestamp } from '../../utils/time.js';
 
 /**
  * Builds Discord embeds and interactive components for the /market command.
@@ -24,26 +25,35 @@ export class MarketView {
       : `Thấp hơn kỷ lục ${Math.abs(delta)} ${MARKET_CONFIG.CURRENCY}`;
   }
 
+  static formatCodeBlocks(pageCodes, startIndex) {
+    return pageCodes
+      .map((code, index) => `**#${startIndex + index + 1}**\n\`\`\`\n${code}\n\`\`\``)
+      .join('\n');
+  }
+
   static buildEmbed(crop, snapshot, page, pages, pageCodes) {
     const startIndex = page * MARKET_CONFIG.PAGE_SIZE;
-    const codeLines = pageCodes
-      .map((code, index) => `${startIndex + index + 1}. \`${code}\``)
-      .join('\n');
+    const rangeStart = startIndex + 1;
+    const rangeEnd = startIndex + pageCodes.length;
+    const emoji = cropEmoji(crop.id);
+    const titlePrefix = typeof emoji === 'string' ? emoji : '🌿';
+    const recordedTimeText = formatResetTimestamp(crop.recordedAt);
+    const recordDateSuffix = recordedTimeText ? ` (${recordedTimeText} GMT+7)` : '';
 
     return new EmbedBuilder()
       .setColor(BOT_CONFIG.EMBED_COLOR)
-      .setTitle(`🌿 Chợ xanh • ${cropName(crop.id)}`)
+      .setTitle(`${titlePrefix} Chợ xanh • ${cropName(crop.id)}`)
       .setURL(MARKET_CONFIG.WEB_URL)
       .setThumbnail(imageUrl(crop.id))
       .setDescription(
         [
           `🌏 Máy chủ: ${MARKET_CONFIG.SERVER_LABEL}`,
           `💰 Giá cao nhất: **${crop.price} ${MARKET_CONFIG.CURRENCY}**`,
-          `🏆 Kỷ lục bot ghi nhận: **${crop.record} ${MARKET_CONFIG.CURRENCY}** • ${MarketView.formatComparison(crop.price, crop.record)}`,
+          `🏆 Kỷ lục bot ghi nhận: **${crop.record} ${MARKET_CONFIG.CURRENCY}**${recordDateSuffix} • ${MarketView.formatComparison(crop.price, crop.record)}`,
           `🌍 ${crop.codes.length} hành tinh cùng giá`,
           '',
-          '**Mã Trời Sao**',
-          codeLines,
+          `**Mã Trời Sao (${rangeStart}–${rangeEnd}/${crop.codes.length})**`,
+          MarketView.formatCodeBlocks(pageCodes, startIndex),
         ].join('\n'),
       )
       .setFooter({ text: `Trang ${page + 1}/${pages} • ${MARKET_MESSAGES.FOOTER_NOTE}` })
@@ -57,7 +67,9 @@ export class MarketView {
       .addOptions(
         crops.slice(0, MARKET_CONFIG.MAX_SELECT_OPTIONS).map((crop) => ({
           label: cropName(crop.id),
+          description: `Giá: ${crop.price} ${MARKET_CONFIG.CURRENCY} • Kỷ lục: ${crop.record} • ${crop.codes.length} mã`,
           value: String(crop.id),
+          emoji: cropEmoji(crop.id),
           default: crop.id === selectedCropId,
         })),
       );
@@ -73,10 +85,19 @@ export class MarketView {
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(page === 0),
       new ButtonBuilder()
+        .setCustomId(MARKET_CUSTOM_IDS.PAGE_INFO)
+        .setLabel(`${page + 1} / ${pages}`)
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(true),
+      new ButtonBuilder()
         .setCustomId(MARKET_CUSTOM_IDS.NEXT_PAGE)
         .setLabel(MARKET_MESSAGES.NEXT_BUTTON)
         .setStyle(ButtonStyle.Secondary)
         .setDisabled(page === pages - 1),
+      new ButtonBuilder()
+        .setCustomId(MARKET_CUSTOM_IDS.REFRESH)
+        .setLabel(MARKET_MESSAGES.REFRESH_BUTTON)
+        .setStyle(ButtonStyle.Primary),
     );
   }
 

@@ -3,6 +3,71 @@ import { BOT_CONFIG, DISCORD_FLAGS } from '../constants/bot.js';
 import { MARKET_CUSTOM_IDS, MARKET_MESSAGES } from '../constants/market.js';
 import marketService from '../features/market/marketService.js';
 import { MarketView } from '../components/Market/marketEmbed.js';
+import GuildConfig from '../db/GuildConfig/guildConfigSchema.js';
+
+/**
+ * Attaches interactive crop-select, pagination, refresh, and mobile copy collectors to a market message.
+ */
+export function attachMarketCollector(message, initialSnapshot, initialState) {
+  let snapshot = initialSnapshot;
+  let state = initialState;
+
+  const collector = message.createMessageComponentCollector({
+    time: BOT_CONFIG.COLLECTOR_TIMEOUT_MS,
+  });
+
+  collector.on('collect', async (component) => {
+    try {
+      if (component.customId.startsWith(MARKET_CUSTOM_IDS.CODE_PREFIX)) {
+        const code = component.customId.slice(MARKET_CUSTOM_IDS.CODE_PREFIX.length);
+        await component.reply({
+          content: code,
+          flags: DISCORD_FLAGS.EPHEMERAL,
+        });
+        return;
+      }
+
+      if (component.customId === MARKET_CUSTOM_IDS.REFRESH) {
+        await component.deferUpdate();
+        try {
+          snapshot = await marketService.getMarket({ forceRefresh: true });
+          state = MarketView.render(snapshot, state.cropId, state.page);
+          await component.editReply(state.message);
+        } catch (refreshError) {
+          console.error('Lỗi làm mới chợ:', refreshError.message);
+          await component
+            .followUp({ content: MARKET_MESSAGES.LOAD_ERROR, flags: DISCORD_FLAGS.EPHEMERAL })
+            .catch(() => {});
+        }
+        return;
+      }
+
+      if (!marketService.isSnapshotUsable(snapshot.fetchedAt)) {
+        await component.reply({
+          content: MARKET_MESSAGES.EXPIRED_SNAPSHOT,
+          flags: DISCORD_FLAGS.EPHEMERAL,
+        });
+        return;
+      }
+
+      const selectedCropId =
+        component.customId === MARKET_CUSTOM_IDS.CROP_SELECT
+          ? Number(component.values[0])
+          : state.cropId;
+      const nextPage =
+        component.customId === MARKET_CUSTOM_IDS.CROP_SELECT
+          ? 0
+          : state.page + (component.customId === MARKET_CUSTOM_IDS.NEXT_PAGE ? 1 : -1);
+
+      state = MarketView.render(snapshot, selectedCropId, nextPage);
+      await component.update(state.message);
+    } catch (error) {
+      console.error('Lỗi thao tác chợ:', error.message);
+    }
+  });
+
+  collector.on('end', () => message.edit({ components: [] }).catch(() => {}));
+}
 
 export default {
   data: new SlashCommandBuilder()
@@ -11,51 +76,28 @@ export default {
 
   run: async ({ interaction }) => {
     try {
+      if (interaction.guildId) {
+        const guildConfig = await GuildConfig.findOne({ guildId: interaction.guildId }).lean();
+        const registeredId = guildConfig?.marketChannelId;
+        const isAllowed =
+          !registeredId ||
+          interaction.channelId === registeredId ||
+          interaction.channel?.parentId === registeredId;
+
+        if (!isAllowed) {
+          await interaction.reply({
+            content: `🐿️ *Chíp!* Kênh này chưa được cấp quyền dùng \`/market\` nè! Hãy qua <#${registeredId}> hoặc nhờ quản trị viên dùng \`/config set-channel\` nha~`,
+            flags: DISCORD_FLAGS.EPHEMERAL,
+          });
+          return;
+        }
+      }
+
       await interaction.deferReply();
       const snapshot = await marketService.getMarket();
-      let state = MarketView.render(snapshot, snapshot.crops[0].id);
+      const state = MarketView.render(snapshot, snapshot.crops[0].id);
       const message = await interaction.editReply(state.message);
-
-      const collector = message.createMessageComponentCollector({
-        time: BOT_CONFIG.COLLECTOR_TIMEOUT_MS,
-      });
-
-      collector.on('collect', async (component) => {
-        try {
-          if (component.customId.startsWith(MARKET_CUSTOM_IDS.CODE_PREFIX)) {
-            const code = component.customId.slice(MARKET_CUSTOM_IDS.CODE_PREFIX.length);
-            await component.reply({
-              content: `\`\`\`\n${code}\n\`\`\``,
-              flags: DISCORD_FLAGS.EPHEMERAL,
-            });
-            return;
-          }
-
-          if (!marketService.isSnapshotUsable(snapshot.fetchedAt)) {
-            await component.reply({
-              content: MARKET_MESSAGES.EXPIRED_SNAPSHOT,
-              flags: DISCORD_FLAGS.EPHEMERAL,
-            });
-            return;
-          }
-
-          const selectedCropId =
-            component.customId === MARKET_CUSTOM_IDS.CROP_SELECT
-              ? Number(component.values[0])
-              : state.cropId;
-          const nextPage =
-            component.customId === MARKET_CUSTOM_IDS.CROP_SELECT
-              ? 0
-              : state.page + (component.customId === MARKET_CUSTOM_IDS.NEXT_PAGE ? 1 : -1);
-
-          state = MarketView.render(snapshot, selectedCropId, nextPage);
-          await component.update(state.message);
-        } catch (error) {
-          console.error('Lỗi thao tác chợ:', error.message);
-        }
-      });
-
-      collector.on('end', () => message.edit({ components: [] }).catch(() => {}));
+      attachMarketCollector(message, snapshot, state);
     } catch (error) {
       console.error('Không thể tải chợ:', error.message);
       const content = MARKET_MESSAGES.LOAD_ERROR;

@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import cropCatalogService, { CropCatalogService } from '../src/features/market/cropCatalogService.js';
 import { MarketService, summarize } from '../src/features/market/marketService.js';
 import { MarketView, renderMarket } from '../src/components/Market/marketEmbed.js';
-import { isPlaceholderValue } from '../src/utils/env.js';
+import { expandEnvVars, isPlaceholderValue } from '../src/utils/env.js';
+import { formatResetTimestamp, getNearestMarketReset } from '../src/utils/time.js';
+import { VietnamScheduler } from '../src/utils/scheduler.js';
 
 test('chỉ tổng hợp hành tinh hiện hành, giữ mã đồng giá và loại trùng', () => {
   const planet = (code, current, crops) => ({ code, current, greenmarket: { crops } });
@@ -19,32 +22,47 @@ test('chỉ tổng hợp hành tinh hiện hành, giữ mã đồng giá và lo�
 });
 
 test('embed so sánh kỷ lục và phân trang mã', () => {
+  cropCatalogService.cropsByItemId.set(120082, { itemId: 120082, name: 'Ớt', emoji: '🌶️' });
   const snapshot = {
     fetchedAt: Date.now(),
     crops: [{ id: 120082, price: 20, record: 25, codes: ['A', 'B', 'C', 'D', 'E', 'F'] }],
   };
   const first = renderMarket(snapshot, 120082);
   const second = MarketView.render(snapshot, 120082, 1);
-  assert.match(first.message.embeds[0].data.description, /Thấp hơn kỷ lục 5 Dough/);
+  assert.match(first.message.embeds[0].data.title, /🌶️ Chợ xanh • Ớt/);
+  assert.match(first.message.embeds[0].data.description, /Thấp hơn kỷ lục 5 Xu/);
+  assert.match(first.message.embeds[0].data.description, /\*\*#1\*\*\n```\nA\n```/);
+  assert.match(second.message.embeds[0].data.description, /\*\*#6\*\*\n```\nF\n```/);
+  assert.equal(first.message.components.length, 3);
+  assert.equal(first.message.components[0].components[0].options[0].data.emoji.name, '🌶️');
+  assert.equal(first.message.components[1].components.length, 4);
   assert.equal(first.message.components[2].components.length, 5);
   assert.equal(second.message.components[2].components.length, 1);
   assert.equal(second.page, 1);
 });
 
-test('MarketService lưu kỷ lục và dùng cache trong 60 giây', async () => {
+test('MarketService lưu kỷ lục kèm mốc reset và dùng cache trong 60 giây', async () => {
+  cropCatalogService.cropsByItemId.set(120082, { itemId: 120082, name: 'Ớt' });
   let fetchCalls = 0;
-  let clock = 1_000_000;
+  // 2026-12-13 19:25 GMT+7 => 2026-12-13T12:25:00Z
+  let clock = Date.UTC(2026, 11, 13, 12, 25, 0);
   const store = new Map();
 
   const fakeModel = {
     async updateOne({ _id }, update) {
-      const current = store.get(_id) ?? 0;
-      const candidate = update.$max?.highestPrice ?? update.$setOnInsert?.highestPrice ?? 0;
-      store.set(_id, Math.max(current, candidate));
+      const current = store.get(_id) ?? { highestPrice: 0, recordedAt: null };
+      const setData = update.$set ?? update.$setOnInsert ?? {};
+      store.set(_id, {
+        highestPrice: setData.highestPrice ?? current.highestPrice,
+        recordedAt: setData.recordedAt ?? current.recordedAt,
+      });
     },
     find({ _id: { $in: keys } }) {
       return {
-        lean: async () => keys.map((key) => ({ _id: key, highestPrice: store.get(key) ?? 0 })),
+        lean: async () =>
+          keys
+            .filter((key) => store.has(key))
+            .map((key) => ({ _id: key, ...store.get(key) })),
       };
     },
   };
@@ -75,6 +93,7 @@ test('MarketService lưu kỷ lục và dùng cache trong 60 giây', async () =>
 
   assert.equal(fetchCalls, 1);
   assert.equal(first.crops[0].record, 30);
+  assert.equal(formatResetTimestamp(first.crops[0].recordedAt), '19:00 • 13/12');
   assert.strictEqual(first, second);
 });
 
@@ -82,4 +101,152 @@ test('nhận diện biến môi trường placeholder hoặc rỗng', () => {
   assert.equal(isPlaceholderValue(''), true);
   assert.equal(isPlaceholderValue('your_discord_bot_token_****'), true);
   assert.equal(isPlaceholderValue('mongodb+srv://realuser:realpass@cluster.mongodb.net/glenn'), false);
+});
+
+test('mở rộng biến ${VAR} trong env', () => {
+  const mockEnv = {
+    DB_NAME: 'glenn_user',
+    DB_PASS: 'secret123',
+    DB_URL: 'mongodb+srv://${DB_NAME}:${DB_PASS}@cluster.mongodb.net/glenn',
+  };
+  expandEnvVars(mockEnv);
+  assert.equal(mockEnv.DB_URL, 'mongodb+srv://glenn_user:secret123@cluster.mongodb.net/glenn');
+});
+
+test('CropCatalogService phân tích HTML và hợp nhất với dữ liệu item_id vào DB', async () => {
+  const sampleHtml = `
+    <main>
+      <a href="/petit-planet/vi/crops/wheat/"><img src="/petit-planet/pp/wheat.webp">Lúa Mì 1 lần thu hoạch · Trồng trọt Lv 2 12 → 150</a>
+      <a href="/petit-planet/vi/crops/pepper/"><img src="/petit-planet/pp/pepper.webp">Ớt 1 lần thu hoạch 12 → 150</a>
+      <a href="/petit-planet/vi/crops/garlic/"><img src="/petit-planet/pp/garlic.webp">Tỏi 1 lần thu hoạch 12 → 150</a>
+    </main>
+  `;
+  const sampleData = {
+    crops: {
+      30215: 'Lúa Mì',
+      120082: 'Ớt',
+    },
+  };
+
+  let savedOps = [];
+  const stored = [];
+  const fakeModel = {
+    async bulkWrite(ops) {
+      savedOps = ops;
+      stored.length = 0;
+      for (const op of ops) {
+        stored.push(op.updateOne.update.$set);
+      }
+    },
+    find() {
+      return {
+        lean: async () => stored.filter((doc) => doc.itemId !== null),
+      };
+    },
+  };
+
+  const fakeFetch = async (url) => ({
+    ok: true,
+    json: async () => sampleData,
+    text: async () => sampleHtml,
+  });
+
+  const catalog = new CropCatalogService({ fetchImpl: fakeFetch, cropModel: fakeModel });
+  const docs = await catalog.syncFromGameta();
+
+  assert.equal(savedOps.length, 3);
+  assert.equal(docs.length, 3);
+  assert.equal(catalog.getCropName(120082), 'Ớt');
+  assert.equal(catalog.getCropEmoji(120082), '🌶️');
+  assert.equal(catalog.getCropName(30215), 'Lúa Mì');
+  assert.equal(catalog.getCropEmoji(30215), '🌾');
+  assert.deepEqual(catalog.getMarketCropIds(), [30215, 120082]);
+
+  const garlic = docs.find((d) => d.slug === 'garlic');
+  assert.equal(garlic.isMarketCrop, false);
+  assert.equal(garlic.seedPrice, 12);
+  assert.equal(garlic.sellPrice, 150);
+});
+
+test('tính mốc reset chợ xanh gần nhất theo GMT+7', () => {
+  // 14:30 GMT+7 (07:30 UTC) -> 11:00 cùng ngày
+  const afternoon = Date.UTC(2026, 11, 13, 7, 30, 0);
+  assert.equal(formatResetTimestamp(getNearestMarketReset(afternoon)), '11:00 • 13/12');
+
+  // 21:15 GMT+7 (14:15 UTC) -> 19:00 cùng ngày
+  const night = Date.UTC(2026, 11, 13, 14, 15, 0);
+  assert.equal(formatResetTimestamp(getNearestMarketReset(night)), '19:00 • 13/12');
+
+  // 08:00 GMT+7 (01:00 UTC) -> 19:00 hôm trước
+  const morning = Date.UTC(2026, 11, 13, 1, 0, 0);
+  assert.equal(formatResetTimestamp(getNearestMarketReset(morning)), '19:00 • 12/12');
+});
+
+test('VietnamScheduler chạy đúng mốc GMT+7 trong cửa sổ 5 phút và không lặp lại trong ngày', async () => {
+  let runs = 0;
+  // 03:02 GMT+7 -> 20:02 UTC ngày hôm trước (nằm trong grace window 03:00–03:04)
+  let clock = Date.UTC(2026, 11, 12, 20, 2, 0);
+  const scheduler = new VietnamScheduler({
+    now: () => clock,
+    jobs: [{ id: 'daily-reset', hour: 3, minute: 0, run: async () => { runs += 1; } }],
+  });
+
+  await scheduler.tick();
+  clock += 60_000; // 03:03 GMT+7 cùng ngày
+  await scheduler.tick();
+  assert.equal(runs, 1);
+
+  // 03:05 GMT+7 ngày khác -> ngoài grace window
+  clock = Date.UTC(2026, 11, 13, 20, 5, 0);
+  await scheduler.tick();
+  assert.equal(runs, 1);
+});
+
+test('MarketService vô hiệu hóa cache khi vượt qua mốc reset 19:00 GMT+7', async () => {
+  cropCatalogService.cropsByItemId.set(120082, { itemId: 120082, name: 'Ớt' });
+  let fetchCalls = 0;
+  // 18:59:45 GMT+7 -> 11:59:45 UTC
+  let clock = Date.UTC(2026, 11, 13, 11, 59, 45);
+  const store = new Map();
+
+  const fakeModel = {
+    async updateOne({ _id }, update) {
+      const current = store.get(_id) ?? { highestPrice: 0, recordedAt: null };
+      const setData = update.$set ?? update.$setOnInsert ?? {};
+      store.set(_id, {
+        highestPrice: setData.highestPrice ?? current.highestPrice,
+        recordedAt: setData.recordedAt ?? current.recordedAt,
+      });
+    },
+    find({ _id: { $in: keys } }) {
+      return {
+        lean: async () =>
+          keys.filter((key) => store.has(key)).map((key) => ({ _id: key, ...store.get(key) })),
+      };
+    },
+  };
+
+  const fakeFetch = async () => {
+    fetchCalls += 1;
+    return {
+      ok: true,
+      json: async () => ({
+        server: 'asia',
+        more: false,
+        planets: [
+          { code: 'ASIA-X1', current: true, greenmarket: { crops: [{ item_id: 120082, coin: 20 + fetchCalls }] } },
+        ],
+      }),
+    };
+  };
+
+  const service = new MarketService({ fetchImpl: fakeFetch, recordModel: fakeModel, now: () => clock });
+  await service.getMarket();
+  assert.equal(fetchCalls, 1);
+
+  // 20 giây sau là 19:00:05 GMT+7 -> vượt mốc reset, dù < 60s vẫn phải fetch mới
+  clock += 20_000;
+  const afterReset = await service.getMarket();
+  assert.equal(fetchCalls, 2);
+  assert.equal(afterReset.crops[0].price, 22);
 });

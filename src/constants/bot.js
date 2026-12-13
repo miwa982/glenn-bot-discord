@@ -14,6 +14,6 @@ export const DISCORD_FLAGS = Object.freeze({
 });
 
 export const ENV_CONFIG = Object.freeze({
-  REQUIRED_KEYS: ['TOKEN', 'DB_URL'],
-  PLACEHOLDER_MARKERS: ['****', 'your_discord_bot_token', 'your_username', 'your_cluster'],
+  REQUIRED_KEYS: ['TOKEN', 'CLIENT_ID', 'DB_URL'],
+  PLACEHOLDER_MARKERS: ['****', 'your_discord_bot_token', 'your_client_id', 'your_username', 'your_cluster'],
 });
