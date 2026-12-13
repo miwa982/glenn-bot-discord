@@ -1,7 +1,8 @@
+import { CronJob } from 'cron';
+import { BOT_CONFIG } from '../../constants/bot.js';
 import { SCHEDULE_BREAKPOINTS } from '../../constants/schedule.js';
 import GuildConfig from '../../db/GuildConfig/guildConfigSchema.js';
 import { resolveRegisteredChannel } from '../../utils/guildConfig.js';
-import { VietnamScheduler } from '../../utils/scheduler.js';
 import { getVietnamTimeParts } from '../../utils/time.js';
 import marketService from '../market/marketService.js';
 import { MarketView } from '../../components/Market/marketEmbed.js';
@@ -73,16 +74,19 @@ export async function broadcastScheduleMessage(client, breakpoint, dateKey = for
 }
 
 export function startScheduleNotifier(client) {
-  const scheduler = new VietnamScheduler({
-    jobs: SCHEDULE_BREAKPOINTS.map((breakpoint) => ({
-      id: breakpoint.id,
-      hour: breakpoint.hour,
-      minute: breakpoint.minute,
-      run: ({ dateKey }) => broadcastScheduleMessage(client, breakpoint, dateKey),
-    })),
-  });
+  const jobs = SCHEDULE_BREAKPOINTS.map(
+    (breakpoint) =>
+      new CronJob(
+        breakpoint.cronExpression,
+        () => {
+          void broadcastScheduleMessage(client, breakpoint);
+        },
+        null,
+        true,
+        BOT_CONFIG.DEFAULT_TIMEZONE,
+      ),
+  );
 
-  scheduler.start();
-  console.log('[Schedule] Đã bật lịch nhắc mốc thời gian: 05:00, 11:00, 19:00.');
-  return scheduler;
+  console.log('[Schedule] Đã bật CronJob (Asia/Bangkok): 05:00, 11:00, 19:00.');
+  return jobs;
 }

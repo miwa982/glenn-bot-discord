@@ -6,6 +6,7 @@ export const MARKET_RESET_HOURS_GMT7 = Object.freeze([11, 19]);
 export const SCHEDULE_BREAKPOINTS = Object.freeze([
   {
     id: 'daily-reset',
+    cronExpression: '0 5 * * *',
     hour: DAILY_RESET_HOUR_GMT7,
     minute: 0,
     includeMarket: false,
@@ -14,6 +15,7 @@ export const SCHEDULE_BREAKPOINTS = Object.freeze([
   },
   {
     id: 'market-noon',
+    cronExpression: '0 11 * * *',
     hour: 11,
     minute: 0,
     includeMarket: true,
@@ -22,6 +24,7 @@ export const SCHEDULE_BREAKPOINTS = Object.freeze([
   },
   {
     id: 'market-evening',
+    cronExpression: '0 19 * * *',
     hour: 19,
     minute: 0,
     includeMarket: true,

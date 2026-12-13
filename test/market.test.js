@@ -11,7 +11,7 @@ import {
   getNextDailyReset,
   getNextMarketReset,
 } from '../src/utils/time.js';
-import { VietnamScheduler } from '../src/utils/scheduler.js';
+import { startScheduleNotifier } from '../src/features/schedule/scheduleNotifier.js';
 import { buildTimelineMessage } from '../src/commands/timeline.js';
 import { CropInfoView } from '../src/components/Market/cropInfoEmbed.js';
 
@@ -218,24 +218,17 @@ test('tính mốc reset chợ xanh gần nhất theo GMT+7', () => {
   assert.equal(formatResetTimestamp(getNearestMarketReset(morning)), '19:00 • 12/12');
 });
 
-test('VietnamScheduler chạy đúng mốc 05:00 trong cửa sổ 5 phút và không lặp lại trong ngày', async () => {
-  let runs = 0;
-  // 05:02 GMT+7 -> 22:02 UTC ngày hôm trước (nằm trong grace window 05:00–05:04)
-  let clock = Date.UTC(2026, 11, 12, 22, 2, 0);
-  const scheduler = new VietnamScheduler({
-    now: () => clock,
-    jobs: [{ id: 'daily-reset', hour: 5, minute: 0, run: async () => { runs += 1; } }],
-  });
-
-  await scheduler.tick();
-  clock += 60_000; // 05:03 cùng ngày
-  await scheduler.tick();
-  assert.equal(runs, 1);
-
-  // 05:05 ngày khác -> ngoài grace window
-  clock = Date.UTC(2026, 11, 13, 22, 5, 0);
-  await scheduler.tick();
-  assert.equal(runs, 1);
+test('startScheduleNotifier khởi tạo CronJob theo Asia/Bangkok cho 05:00, 11:00, 19:00', () => {
+  const jobs = startScheduleNotifier({});
+  assert.equal(jobs.length, 3);
+  assert.deepEqual(
+    jobs.map((job) => job.cronTime.source),
+    ['0 5 * * *', '0 11 * * *', '0 19 * * *'],
+  );
+  for (const job of jobs) {
+    assert.equal(job.cronTime.timeZone, 'Asia/Bangkok');
+    job.stop();
+  }
 });
 
 test('buildTimelineMessage tính đúng thời gian còn lại tới mốc đổi ngày 05:00 và Chợ Xanh', () => {

@@ -9,8 +9,11 @@
     "check": "node --check src/index.js",
     "test": "node --test"
   },
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "dependencies": {
+    "cron": "^4.4.2",
     "discord.js": "^14.24.2",
     "dotenv": "^17.2.1",
     "mongoose": "^8.18.0"
