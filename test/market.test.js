@@ -4,8 +4,15 @@ import cropCatalogService, { CropCatalogService } from '../src/features/market/c
 import { MarketService, summarize } from '../src/features/market/marketService.js';
 import { MarketView, renderMarket } from '../src/components/Market/marketEmbed.js';
 import { expandEnvVars, isPlaceholderValue } from '../src/utils/env.js';
-import { formatResetTimestamp, getNearestMarketReset } from '../src/utils/time.js';
+import {
+  formatDurationHMS,
+  formatResetTimestamp,
+  getNearestMarketReset,
+  getNextDailyReset,
+  getNextMarketReset,
+} from '../src/utils/time.js';
 import { VietnamScheduler } from '../src/utils/scheduler.js';
+import { buildTimelineMessage } from '../src/commands/timeline.js';
 
 test('chỉ tổng hợp hành tinh hiện hành, giữ mã đồng giá và loại trùng', () => {
   const planet = (code, current, crops) => ({ code, current, greenmarket: { crops } });
@@ -182,24 +189,40 @@ test('tính mốc reset chợ xanh gần nhất theo GMT+7', () => {
   assert.equal(formatResetTimestamp(getNearestMarketReset(morning)), '19:00 • 12/12');
 });
 
-test('VietnamScheduler chạy đúng mốc GMT+7 trong cửa sổ 5 phút và không lặp lại trong ngày', async () => {
+test('VietnamScheduler chạy đúng mốc 05:00 trong cửa sổ 5 phút và không lặp lại trong ngày', async () => {
   let runs = 0;
-  // 03:02 GMT+7 -> 20:02 UTC ngày hôm trước (nằm trong grace window 03:00–03:04)
-  let clock = Date.UTC(2026, 11, 12, 20, 2, 0);
+  // 05:02 GMT+7 -> 22:02 UTC ngày hôm trước (nằm trong grace window 05:00–05:04)
+  let clock = Date.UTC(2026, 11, 12, 22, 2, 0);
   const scheduler = new VietnamScheduler({
     now: () => clock,
-    jobs: [{ id: 'daily-reset', hour: 3, minute: 0, run: async () => { runs += 1; } }],
+    jobs: [{ id: 'daily-reset', hour: 5, minute: 0, run: async () => { runs += 1; } }],
   });
 
   await scheduler.tick();
-  clock += 60_000; // 03:03 GMT+7 cùng ngày
+  clock += 60_000; // 05:03 cùng ngày
   await scheduler.tick();
   assert.equal(runs, 1);
 
-  // 03:05 GMT+7 ngày khác -> ngoài grace window
-  clock = Date.UTC(2026, 11, 13, 20, 5, 0);
+  // 05:05 ngày khác -> ngoài grace window
+  clock = Date.UTC(2026, 11, 13, 22, 5, 0);
   await scheduler.tick();
   assert.equal(runs, 1);
+});
+
+test('buildTimelineMessage tính đúng thời gian còn lại tới mốc đổi ngày 05:00 và Chợ Xanh', () => {
+  // 20:11:43 GMT+7 -> 13:11:43 UTC
+  // Còn 8:48:17 tới 05:00 sáng hôm sau; còn 14:48:17 tới 11:00 trưa hôm sau
+  const now = Date.UTC(2026, 11, 13, 13, 11, 43);
+  assert.equal(formatDurationHMS(getNextDailyReset(now).getTime() - now), '8:48:17');
+  assert.equal(formatDurationHMS(getNextMarketReset(now).getTime() - now), '14:48:17');
+
+  const msg = buildTimelineMessage(now);
+  const fields = msg.embeds[0].data.fields;
+  assert.equal(fields.length, 2);
+  assert.match(fields[0].value, /\*\*8:48:17\*\*/);
+  assert.match(fields[0].value, /<t:\d+:R>/);
+  assert.match(fields[1].value, /\*\*14:48:17\*\*/);
+  assert.match(fields[1].value, /11:00 và 19:00 hằng ngày/);
 });
 
 test('MarketService vô hiệu hóa cache khi vượt qua mốc reset 19:00 GMT+7', async () => {

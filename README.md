@@ -1,17 +1,53 @@
 # Glenn Discord Bot
 
-Bộ khung dựa trên Elysia: Node.js, Discord.js và MongoDB. Lệnh `/market` hiển thị giá cao nhất và kỷ lục do bot ghi nhận trên server Asia. Chưa có đăng ký nơi nhận và lịch thông báo.
+Bot Discord theo dõi giá **Chợ Xanh (Greenmarket)** tựa game **Petit Planet** (máy chủ Châu Á) và nhắc lịch reset tự động, xây dựng bằng Node.js, Discord.js và MongoDB theo cấu trúc của `ely-bot-discord`.
 
-## Chạy bot
+## Tính năng chính
 
-1. Cài Node.js 22.x và chuẩn bị Discord bot cùng MongoDB riêng.
-2. Thay các giá trị mẫu trong `.env` bằng token và chuỗi kết nối MongoDB thật. Không chia sẻ file `.env`.
-3. Chạy `npm ci`, sau đó `npm start`. Mời bot vào server với scope `bot` và `applications.commands`.
+- **`/market`**: Xem giá nông sản cao nhất, so sánh kỷ lục (`Xu`) kèm mốc reset ghi nhận (`HH:mm • DD/MM`), chọn nông sản kèm emoji, phân trang Star Code, làm mới dữ liệu và nút `Lấy mã` tiện sao chép trên cả PC lẫn Mobile.
+- **`/timeline`**: Hiển thị đếm ngược thời gian thực tới mốc đổi ngày (`05:00`) và mốc cập nhật giá Chợ Xanh (`11:00` và `19:00`).
+- **`/glenn-config`**: Quản trị viên (`Manage Server`) đăng ký, kiểm tra (`view`) hoặc gỡ (`reset`) channel/thread được phép dùng `/market` và nhận thông báo tự động.
+- **`/help`**: Hiển thị hướng dẫn nhanh toàn bộ lệnh và khung giờ hoạt động của Glenn.
+- **Lịch thông báo tự động**:
+  - **05:00 sáng**: Nhắc reset nhiệm vụ ngày, hoạt động thường nhật, tiệm của Glenn và cửa hàng Loomix (24h).
+  - **11:00 trưa & 19:00 tối**: Nhắc Chợ Xanh đổi giá và tự động gửi kèm bảng giá tương tác.
 
-Chạy `npm run check` để kiểm tra cú pháp. Xem [PLAN.md](PLAN.md) để biết kế hoạch phát triển chợ xanh.
+## Cài đặt & Chạy bot
 
-## Sử dụng /market
+1. Cài **Node.js 22.x**, chuẩn bị **Discord Bot** (bật Guild Install, scope `bot` + `applications.commands`) và **MongoDB**.
+2. Tạo/cập nhật file `.env` dựa theo `.env.example`:
+   ```env
+   TOKEN=your_discord_bot_token
+   CLIENT_ID=your_client_id
+   DB_NAME=your_username
+   DB_PASSWORD=your_password
+   DB_URL=mongodb+srv://${DB_NAME}:${DB_PASSWORD}@your_cluster/your_glenn_database?appName=discord-bot
+   ```
+3. Cài dependencies và chạy bot:
+   ```powershell
+   npm ci
+   npm start
+   ```
 
-Chọn nông sản, chuyển trang mã và nhấn `Lấy mã` để nhận riêng một khối mã có thể sao chép bằng Discord. Discord không cho bot trực tiếp ghi clipboard. Nút hết hạn sau 15 phút; chạy lại lệnh để xem bản mới.
+### Scripts
+- `npm start`: Khởi chạy bot.
+- `npm run check`: Kiểm tra cú pháp `src/index.js`.
+- `npm test`: Chạy unit tests (`node --test`).
 
-Collection `marketrecords` khởi tạo kỷ lục bằng 0 cho các ID đã biết và cập nhật khi bot lấy được dữ liệu chợ. Kỷ lục chỉ tính từ lúc bot hoạt động, không phải toàn bộ lịch sử của trò chơi. Bản chụp có thể được dùng tối đa 6 giờ khi API lỗi; thời điểm trong embed là lúc bot lấy dữ liệu, không phải lúc từng hành tinh cập nhật. Tên chưa được xác minh sẽ hiển thị theo ID.
+## Cấu trúc thư mục & Dữ liệu
+
+```text
+src/
+├── commands/        # Slash commands (/market, /timeline, /glenn-config, /help)
+├── components/      # Embed & interactive UI components
+├── constants/       # Cấu hình bot, market, lịch thông báo
+├── db/              # Mongoose schemas (crops, marketrecords, guildconfigs)
+├── events/          # clientReady, interactionCreate
+├── features/        # Logic nghiệp vụ (marketService, cropCatalogService, scheduleNotifier)
+├── handlers/        # Tự động nạp commands & events
+└── utils/           # Env loader, time/reset helpers, scheduler, guildConfig
+```
+
+- **`crops`**: Danh mục nông sản đồng bộ tự động từ Gameta (`/petit-planet/vi/crops/` và `data/planets/vi.json`), lưu tên tiếng Việt, `itemId`, thông số mùa vụ và `emoji` / `emojiId`.
+- **`marketrecords`**: Lưu giá kỷ lục cao nhất của từng nông sản trên server Asia kèm mốc reset gần nhất (`recordedAt`).
+- **`guildconfigs`**: Lưu `marketChannelId`, `scheduleChannelId` và `lastSentSlots` (chống gửi trùng khi khởi động lại).

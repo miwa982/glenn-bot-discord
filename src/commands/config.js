@@ -15,7 +15,7 @@ import {
 const CHANNEL_TYPE_CHOICES = [
   { name: '🌟 Tất cả tính năng (Chợ xanh & Lịch thông báo)', value: 'all' },
   { name: '🌿 Kênh dùng lệnh /market', value: 'market' },
-  { name: '🐿️ Kênh nhận thông báo reset & đổi giá (GMT+7)', value: 'schedule' },
+  { name: '🐿️ Kênh nhận thông báo reset & đổi giá', value: 'schedule' },
 ];
 
 const SUPPORTED_CHANNELS = [
@@ -25,13 +25,26 @@ const SUPPORTED_CHANNELS = [
   ChannelType.PrivateThread,
 ];
 
-function formatChannelLine(label, channelId) {
-  return `${label}: ${channelId ? `<#${channelId}>` : '*Chưa đăng ký (hoạt động tự do)*'}`;
+async function describeChannel(guild, me, label, channelId) {
+  if (!channelId) {
+    return `${label}: *Chưa đăng ký*`;
+  }
+
+  const channel = await guild.channels.fetch(channelId).catch(() => null);
+  if (!channel) {
+    return `${label}: <#${channelId}> — ❌ *Không tìm thấy kênh/thread hoặc bot không có quyền xem*`;
+  }
+
+  const permCheck = checkBotChannelPermissions(channel, me);
+  const status = permCheck.ok
+    ? '✅ Sẵn sàng'
+    : `⚠️ Thiếu quyền: \`${permCheck.missing.join(', ')}\``;
+  return `${label}: <#${channelId}> (${status})`;
 }
 
 export default {
   data: new SlashCommandBuilder()
-    .setName('config')
+    .setName('glenn-config')
     .setDescription('Đăng ký channel/thread và cấp quyền hoạt động cho Glenn')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addSubcommand((sub) =>
@@ -116,15 +129,21 @@ export default {
     }
 
     const config = await getGuildConfig(interaction.guildId);
+    const me = interaction.guild.members.me ?? (await interaction.guild.members.fetchMe());
+    const [marketLine, scheduleLine] = await Promise.all([
+      describeChannel(interaction.guild, me, '🌿 Kênh `/market`', config?.marketChannelId),
+      describeChannel(interaction.guild, me, '⏰ Kênh thông báo lịch', config?.scheduleChannelId),
+    ]);
+
     const embed = new EmbedBuilder()
       .setColor(BOT_CONFIG.EMBED_COLOR)
       .setTitle(`🐿️ Cấu hình kênh của ${BOT_CONFIG.NAME}`)
       .setDescription(
         [
-          formatChannelLine('🌿 Kênh `/market`', config?.marketChannelId),
-          formatChannelLine('⏰ Kênh thông báo lịch (GMT+7)', config?.scheduleChannelId),
+          marketLine,
+          scheduleLine,
           '',
-          '*Mẹo: Dùng `/config set-channel` để chọn channel hoặc thread cho Glenn hoạt động.* ',
+          '*Mẹo: Dùng `/glenn-config set-channel` để chọn channel hoặc thread cho Glenn hoạt động.*',
         ].join('\n'),
       );
 

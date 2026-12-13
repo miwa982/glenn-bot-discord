@@ -38,7 +38,7 @@ export class MarketView {
     const emoji = cropEmoji(crop.id);
     const titlePrefix = typeof emoji === 'string' ? emoji : '🌿';
     const recordedTimeText = formatResetTimestamp(crop.recordedAt);
-    const recordDateSuffix = recordedTimeText ? ` (${recordedTimeText} GMT+7)` : '';
+    const recordDateSuffix = recordedTimeText ? ` (${recordedTimeText})` : '';
 
     return new EmbedBuilder()
       .setColor(BOT_CONFIG.EMBED_COLOR)

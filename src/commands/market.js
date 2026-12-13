@@ -86,7 +86,7 @@ export default {
 
         if (!isAllowed) {
           await interaction.reply({
-            content: `🐿️ *Chíp!* Kênh này chưa được cấp quyền dùng \`/market\` nè! Hãy qua <#${registeredId}> hoặc nhờ quản trị viên dùng \`/config set-channel\` nha~`,
+            content: `🐿️ *Chíp!* Kênh này chưa được cấp quyền dùng \`/market\` nè! Hãy qua <#${registeredId}> hoặc nhờ quản trị viên dùng \`/glenn-config set-channel\` nha~`,
             flags: DISCORD_FLAGS.EPHEMERAL,
           });
           return;

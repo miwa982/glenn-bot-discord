@@ -83,6 +83,6 @@ export function startScheduleNotifier(client) {
   });
 
   scheduler.start();
-  console.log('[Schedule] Đã bật lịch nhắc mốc thời gian (GMT+7): 03:00, 11:00, 19:00.');
+  console.log('[Schedule] Đã bật lịch nhắc mốc thời gian: 05:00, 11:00, 19:00.');
   return scheduler;
 }
