@@ -6,7 +6,7 @@ export default async function ready(client, readyClient) {
   const targetClient = readyClient ?? client;
   console.log(`${BOT_CONFIG.NAME} đã đăng nhập: ${targetClient.user.tag}`);
 
-  const clientId = process.env.CLIENT_ID || targetClient.application?.id;
+  const clientId = targetClient.application?.id || process.env.CLIENT_ID;
   const commandsPayload = [...client.commands.values()].map((command) => command.data.toJSON());
 
   try {

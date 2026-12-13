@@ -75,8 +75,13 @@ export async function resolveRegisteredChannel(guild, channelType = 'schedule') 
   const channel = await guild.channels.fetch(channelId).catch(() => null);
   if (!channel || !channel.isTextBased?.()) return null;
 
-  if (channel.isThread?.() && channel.archived) {
-    await channel.setArchived(false).catch(() => {});
+  if (channel.isThread?.()) {
+    if (channel.archived) {
+      await channel.setArchived(false).catch(() => {});
+    }
+    if (!channel.joined) {
+      await channel.join().catch(() => {});
+    }
   }
 
   const me = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));

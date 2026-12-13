@@ -85,6 +85,9 @@ export default {
     if (subcommand === 'set-channel') {
       const type = interaction.options.getString('type', true);
       const targetChannel = interaction.options.getChannel('channel', true);
+      if (targetChannel.isThread?.() && !targetChannel.joined) {
+        await targetChannel.join().catch(() => {});
+      }
       const me = interaction.guild.members.me ?? (await interaction.guild.members.fetchMe());
       const permCheck = checkBotChannelPermissions(targetChannel, me);
 
