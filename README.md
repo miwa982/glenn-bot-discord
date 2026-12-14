@@ -33,7 +33,6 @@ Bot Discord theo dõi giá **Chợ Xanh (Greenmarket)** tựa game **Petit Plane
 ### Scripts
 - `npm start`: Khởi chạy bot.
 - `npm run check`: Kiểm tra cú pháp `src/index.js`.
-- `npm test`: Chạy unit tests (`node --test`).
 
 ## Cấu trúc thư mục & Dữ liệu
 

@@ -43,6 +43,7 @@ export class MarketService {
 
   static summarize(planets) {
     const crops = new Map();
+    const validPlanets = new Set();
     for (const planet of planets) {
       if (
         planet.current !== true ||
@@ -52,10 +53,12 @@ export class MarketService {
         continue;
       }
 
+      let hasValidCrop = false;
       for (const crop of planet.greenmarket.crops) {
         if (!Number.isSafeInteger(crop.item_id) || !Number.isFinite(crop.coin) || crop.coin < 0) {
           continue;
         }
+        hasValidCrop = true;
 
         const existing = crops.get(crop.item_id);
         if (!existing || crop.coin > existing.price) {
@@ -68,11 +71,14 @@ export class MarketService {
           existing.codes.add(planet.code);
         }
       }
+      if (hasValidCrop) validPlanets.add(planet.code);
     }
 
-    return [...crops.values()]
+    const list = [...crops.values()]
       .sort((a, b) => a.id - b.id)
       .map((crop) => ({ ...crop, codes: [...crop.codes].sort() }));
+    Object.defineProperty(list, 'planetCount', { value: validPlanets.size, enumerable: false });
+    return list;
   }
 
   belongsToCurrentCycle(fetchedAt = this.snapshot?.fetchedAt) {
@@ -183,6 +189,7 @@ export class MarketService {
 
         this.snapshot = {
           fetchedAt: this.now(),
+          planetCount: crops.planetCount ?? 0,
           crops: crops.map((crop) => {
             const record = byId.get(MarketService.recordKey(crop.id));
             return {

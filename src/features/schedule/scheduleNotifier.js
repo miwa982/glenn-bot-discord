@@ -8,12 +8,32 @@ import marketService from '../market/marketService.js';
 import { MarketView } from '../../components/Market/marketEmbed.js';
 import { attachMarketCollector } from '../../commands/market.js';
 
+export const MIN_MARKET_SUBMISSIONS = 3;
+export const MARKET_RETRY_INTERVAL_MS = 5 * 60_000;
+export const MAX_MARKET_WAIT_ATTEMPTS = 12; // tối đa 60 phút sau mốc reset
+
+const activeRetryTimers = new Map();
+
 function formatDateKey(nowMs = Date.now()) {
   const parts = getVietnamTimeParts(nowMs);
   return `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
 }
 
-export async function broadcastScheduleMessage(client, breakpoint, dateKey = formatDateKey()) {
+export function countMarketSubmissions(snapshot) {
+  if (!snapshot?.crops?.length) return 0;
+  if (typeof snapshot.planetCount === 'number') return snapshot.planetCount;
+  return new Set(snapshot.crops.flatMap((crop) => crop.codes ?? [])).size;
+}
+
+function clearRetryTimer(breakpointId) {
+  const existing = activeRetryTimers.get(breakpointId);
+  if (existing) {
+    clearInterval(existing);
+    activeRetryTimers.delete(breakpointId);
+  }
+}
+
+async function sendToRegisteredGuilds(client, breakpoint, dateKey, snapshot, initialState) {
   const configs = await GuildConfig.find({
     scheduleChannelId: { $ne: null },
     [`lastSentSlots.${breakpoint.id}`]: { $ne: dateKey },
@@ -21,30 +41,9 @@ export async function broadcastScheduleMessage(client, breakpoint, dateKey = for
 
   if (!configs.length) return;
 
-  let snapshot = null;
-  let initialState = null;
-  if (breakpoint.includeMarket) {
-    try {
-      snapshot = await marketService.getMarket({ forceRefresh: true });
-      initialState = MarketView.render(snapshot, snapshot.crops[0].id);
-    } catch (error) {
-      console.warn(`[Schedule] Không thể tải bảng giá Chợ Xanh cho ${breakpoint.id}:`, error.message);
-    }
-  }
-
   await Promise.allSettled(
     configs.map(async (config) => {
       try {
-        const claimed = await GuildConfig.findOneAndUpdate(
-          {
-            guildId: config.guildId,
-            [`lastSentSlots.${breakpoint.id}`]: { $ne: dateKey },
-          },
-          { $set: { [`lastSentSlots.${breakpoint.id}`]: dateKey } },
-        ).lean();
-
-        if (!claimed) return;
-
         const guild =
           client.guilds.cache.get(config.guildId) ??
           (await client.guilds.fetch(config.guildId).catch(() => null));
@@ -60,6 +59,15 @@ export async function broadcastScheduleMessage(client, breakpoint, dateKey = for
         };
 
         const sentMessage = await channel.send(payload);
+        await GuildConfig.updateOne(
+          { guildId: config.guildId },
+          { $set: { [`lastSentSlots.${breakpoint.id}`]: dateKey } },
+        );
+
+        console.log(
+          `[Schedule] Đã gửi ${breakpoint.id} (embed /market: ${initialState ? 'có' : 'không'}, ${countMarketSubmissions(snapshot)} submit) vào #${channel.name} (${guild.id}).`,
+        );
+
         if (snapshot && initialState) {
           attachMarketCollector(sentMessage, snapshot, initialState);
         }
@@ -71,6 +79,77 @@ export async function broadcastScheduleMessage(client, breakpoint, dateKey = for
       }
     }),
   );
+}
+
+async function tryMarketSnapshot(breakpoint, allowPartial = false) {
+  try {
+    const snapshot = await marketService.getMarket({ forceRefresh: true });
+    const submissions = countMarketSubmissions(snapshot);
+
+    if (submissions < MIN_MARKET_SUBMISSIONS && !allowPartial) {
+      console.log(
+        `[Schedule] ${breakpoint.id}: mới có ${submissions}/${MIN_MARKET_SUBMISSIONS} submit, sẽ thử lại sau 5 phút.`,
+      );
+      return null;
+    }
+
+    return {
+      snapshot,
+      initialState: MarketView.render(snapshot, snapshot.crops[0].id),
+    };
+  } catch (error) {
+    console.warn(
+      `[Schedule] ${breakpoint.id}: chưa lấy được dữ liệu Chợ Xanh (${error.message}), sẽ thử lại sau 5 phút.`,
+    );
+    return null;
+  }
+}
+
+export async function broadcastScheduleMessage(
+  client,
+  breakpoint,
+  dateKey = formatDateKey(),
+  { retryIntervalMs = MARKET_RETRY_INTERVAL_MS, maxAttempts = MAX_MARKET_WAIT_ATTEMPTS } = {},
+) {
+  const pendingCount = await GuildConfig.countDocuments({
+    scheduleChannelId: { $ne: null },
+    [`lastSentSlots.${breakpoint.id}`]: { $ne: dateKey },
+  });
+  if (!pendingCount) return;
+
+  if (!breakpoint.includeMarket) {
+    await sendToRegisteredGuilds(client, breakpoint, dateKey, null, null);
+    return;
+  }
+
+  clearRetryTimer(breakpoint.id);
+
+  const immediate = await tryMarketSnapshot(breakpoint, false);
+  if (immediate) {
+    await sendToRegisteredGuilds(client, breakpoint, dateKey, immediate.snapshot, immediate.initialState);
+    return;
+  }
+
+  let attempt = 1;
+  const timer = setInterval(async () => {
+    attempt += 1;
+    const isFinalAttempt = attempt >= maxAttempts;
+    const result = await tryMarketSnapshot(breakpoint, isFinalAttempt);
+
+    if (result) {
+      clearRetryTimer(breakpoint.id);
+      await sendToRegisteredGuilds(client, breakpoint, dateKey, result.snapshot, result.initialState);
+      return;
+    }
+
+    if (isFinalAttempt) {
+      clearRetryTimer(breakpoint.id);
+      await sendToRegisteredGuilds(client, breakpoint, dateKey, null, null);
+    }
+  }, retryIntervalMs);
+
+  timer.unref?.();
+  activeRetryTimers.set(breakpoint.id, timer);
 }
 
 export function startScheduleNotifier(client) {
