@@ -18,7 +18,12 @@ import {
   formatPriceChangePct,
   imageUrl,
 } from '../../features/market/marketService.js';
-import { formatResetTimestamp, getNextMarketReset } from '../../utils/time.js';
+import {
+  formatDurationDaysHours,
+  formatResetTimestamp,
+  getNextMarketCycleReset,
+  getNextMarketReset,
+} from '../../utils/time.js';
 
 /**
  * Builds Discord embeds and interactive components for the /market command.
@@ -49,6 +54,11 @@ export class MarketView {
     const nextResetUnix = Math.floor(nextReset.getTime() / 1000);
     const nextResetText = formatResetTimestamp(nextReset);
 
+    const nextCycle = getNextMarketCycleReset(snapshot.fetchedAt);
+    const nextCycleUnix = Math.floor(nextCycle.getTime() / 1000);
+    const nextCycleText = formatResetTimestamp(nextCycle);
+    const cycleRemaining = formatDurationDaysHours(nextCycle.getTime() - snapshot.fetchedAt);
+
     const info = cropInfo(crop.id);
     const baseSellPrice = info?.baseSellPrice ?? info?.seedPrice ?? null;
     const minPrice = info?.marketMinPrice ?? (baseSellPrice ? Math.floor(baseSellPrice / 2) : null);
@@ -68,6 +78,7 @@ export class MarketView {
       `🏆 Kỷ lục bot ghi nhận: **${crop.record} ${MARKET_CONFIG.CURRENCY}**${recordDateSuffix} • ${MarketView.formatComparison(crop.price, crop.record)}`,
       `🌍 ${crop.codes.length} hành tinh cùng giá`,
       `⏳ Cập nhật giá lần tới: **${nextResetText}** (<t:${nextResetUnix}:R>)`,
+      `🔄 Vòng Chợ Xanh tiếp theo: **${cycleRemaining}** (${nextCycleText} • <t:${nextCycleUnix}:R>)`,
       '',
       `**Mã Trời Sao (${rangeStart}–${rangeEnd}/${visibleCount}${totalSuffix})**`,
       MarketView.formatCodeBlocks(pageCodes, startIndex),
@@ -150,6 +161,11 @@ export class MarketView {
     const nextResetUnix = Math.floor(nextReset.getTime() / 1000);
     const nextResetText = formatResetTimestamp(nextReset);
 
+    const nextCycle = getNextMarketCycleReset(nowMs);
+    const nextCycleUnix = Math.floor(nextCycle.getTime() / 1000);
+    const nextCycleText = formatResetTimestamp(nextCycle);
+    const cycleRemaining = formatDurationDaysHours(nextCycle.getTime() - nowMs);
+
     const embed = new EmbedBuilder()
       .setColor(BOT_CONFIG.EMBED_COLOR)
       .setTitle('🌿 Chợ Xanh Petit Planet')
@@ -159,6 +175,7 @@ export class MarketView {
           isBlocked ? MARKET_MESSAGES.BLOCKED_ERROR : MARKET_MESSAGES.LOAD_ERROR,
           '',
           `⏳ Cập nhật giá lần tới: **${nextResetText}** (<t:${nextResetUnix}:R>)`,
+          `🔄 Vòng Chợ Xanh tiếp theo: **${cycleRemaining}** (${nextCycleText} • <t:${nextCycleUnix}:R>)`,
         ].join('\n'),
       )
       .setFooter({ text: MARKET_MESSAGES.FOOTER_NOTE })

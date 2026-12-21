@@ -2,6 +2,8 @@ export const SCHEDULE_TIMEZONE = 'Asia/Bangkok';
 export const GMT7_OFFSET_MS = 7 * 60 * 60_000;
 export const DAILY_RESET_HOUR_GMT7 = 5;
 export const MARKET_RESET_HOURS_GMT7 = Object.freeze([11, 19]);
+export const MARKET_CYCLE_RESET_DAY_OF_WEEK = 0; // Chủ Nhật
+export const MARKET_CYCLE_RESET_HOUR_GMT7 = 5; // 05:00 sáng Chủ Nhật
 
 export const SCHEDULE_BREAKPOINTS = Object.freeze([
   {
@@ -21,6 +23,8 @@ export const SCHEDULE_BREAKPOINTS = Object.freeze([
     includeMarket: true,
     message:
       '🐿️ *Ting ting!* 11:00 trưa tới rồi! **Chợ Xanh** vừa đổi giá nông sản mới tinh đó, Glenn bày sẵn bảng giá bên dưới cho cả nhà xem luôn nè~ 🌿💰',
+    sundayMessage:
+      '🐿️ *Chíp chíp! Chủ Nhật vui vẻ!* 11:00 trưa rồi nè — **Vòng Chợ Xanh tuần mới** đã đổi **3 loại nông sản thu mua mới** và vừa cập nhật giá đợt trưa đó! Mau xem ngay để chốt lời tuần này nha cả nhà ơi~ 🌟🌿💰',
   },
   {
     id: 'market-evening',

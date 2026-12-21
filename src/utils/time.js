@@ -1,6 +1,8 @@
 import {
   DAILY_RESET_HOUR_GMT7,
   GMT7_OFFSET_MS,
+  MARKET_CYCLE_RESET_DAY_OF_WEEK,
+  MARKET_CYCLE_RESET_HOUR_GMT7,
   MARKET_RESET_HOURS_GMT7,
 } from '../constants/schedule.js';
 
@@ -15,6 +17,7 @@ export function getVietnamTimeParts(dateOrMs = Date.now()) {
     year: shifted.getUTCFullYear(),
     month: shifted.getUTCMonth() + 1,
     day: shifted.getUTCDate(),
+    dayOfWeek: shifted.getUTCDay(),
     hour: shifted.getUTCHours(),
     minute: shifted.getUTCMinutes(),
   };
@@ -66,6 +69,18 @@ export function getNextMarketReset(nowMs = Date.now()) {
 }
 
 /**
+ * Returns the next weekly Greenmarket 3-crop rotation timestamp (Sunday 05:00) strictly after `nowMs`.
+ */
+export function getNextMarketCycleReset(nowMs = Date.now()) {
+  const { year, month, day, dayOfWeek, hour } = getVietnamTimeParts(nowMs);
+  let daysUntilReset = (MARKET_CYCLE_RESET_DAY_OF_WEEK - dayOfWeek + 7) % 7;
+  if (daysUntilReset === 0 && hour >= MARKET_CYCLE_RESET_HOUR_GMT7) {
+    daysUntilReset = 7;
+  }
+  return fromVietnamParts(year, month, day + daysUntilReset, MARKET_CYCLE_RESET_HOUR_GMT7);
+}
+
+/**
  * Formats a positive millisecond duration as `H:MM:SS`.
  */
 export function formatDurationHMS(diffMs) {
@@ -75,6 +90,24 @@ export function formatDurationHMS(diffMs) {
   const seconds = totalSeconds % 60;
   const pad = (value) => String(value).padStart(2, '0');
   return `${hours}:${pad(minutes)}:${pad(seconds)}`;
+}
+
+/**
+ * Formats a multi-day remaining duration as `X ngày Y giờ` (or `Y giờ Z phút` if < 1 day).
+ */
+export function formatDurationDaysHours(diffMs) {
+  const totalMinutes = Math.max(0, Math.floor(diffMs / 60_000));
+  const days = Math.floor(totalMinutes / (24 * 60));
+  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+  const minutes = totalMinutes % 60;
+
+  if (days > 0) {
+    return `${days} ngày ${hours} giờ`;
+  }
+  if (hours > 0) {
+    return `${hours} giờ ${minutes} phút`;
+  }
+  return `${minutes} phút`;
 }
 
 /**

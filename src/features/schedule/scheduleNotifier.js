@@ -33,6 +33,13 @@ function clearRetryTimer(breakpointId) {
   }
 }
 
+function resolveBreakpointMessage(breakpoint, nowMs = Date.now()) {
+  if (breakpoint.sundayMessage && getVietnamTimeParts(nowMs).dayOfWeek === 0) {
+    return breakpoint.sundayMessage;
+  }
+  return breakpoint.message;
+}
+
 async function sendToRegisteredGuilds(client, breakpoint, dateKey, snapshot, initialState) {
   const configs = await GuildConfig.find({
     scheduleChannelId: { $ne: null },
@@ -40,6 +47,8 @@ async function sendToRegisteredGuilds(client, breakpoint, dateKey, snapshot, ini
   }).lean();
 
   if (!configs.length) return;
+
+  const content = resolveBreakpointMessage(breakpoint);
 
   await Promise.allSettled(
     configs.map(async (config) => {
@@ -53,7 +62,7 @@ async function sendToRegisteredGuilds(client, breakpoint, dateKey, snapshot, ini
         if (!channel) return;
 
         const payload = {
-          content: breakpoint.message,
+          content,
           allowedMentions: { parse: ['everyone'] },
           ...(initialState ? initialState.message : {}),
         };
