@@ -98,6 +98,16 @@ async function tryMarketSnapshot(breakpoint, allowPartial = false) {
       initialState: MarketView.render(snapshot, snapshot.crops[0].id),
     };
   } catch (error) {
+    if (error?.status === 403) {
+      console.warn(
+        `[Schedule] ${breakpoint.id}: Gameta trả HTTP 403 (yêu cầu xác thực trình duyệt), gửi kèm nút mở web.`,
+      );
+      return {
+        snapshot: null,
+        initialState: { message: { components: [MarketView.buildWebLinkRow()] } },
+      };
+    }
+
     console.warn(
       `[Schedule] ${breakpoint.id}: chưa lấy được dữ liệu Chợ Xanh (${error.message}), sẽ thử lại sau 5 phút.`,
     );

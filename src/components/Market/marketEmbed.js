@@ -136,6 +136,40 @@ export class MarketView {
     );
   }
 
+  static buildWebLinkRow() {
+    return new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setLabel(MARKET_MESSAGES.OPEN_WEB_BUTTON)
+        .setStyle(ButtonStyle.Link)
+        .setURL(MARKET_CONFIG.WEB_URL),
+    );
+  }
+
+  static buildFallbackMessage({ isBlocked = false, nowMs = Date.now() } = {}) {
+    const nextReset = getNextMarketReset(nowMs);
+    const nextResetUnix = Math.floor(nextReset.getTime() / 1000);
+    const nextResetText = formatResetTimestamp(nextReset);
+
+    const embed = new EmbedBuilder()
+      .setColor(BOT_CONFIG.EMBED_COLOR)
+      .setTitle('🌿 Chợ Xanh Petit Planet')
+      .setURL(MARKET_CONFIG.WEB_URL)
+      .setDescription(
+        [
+          isBlocked ? MARKET_MESSAGES.BLOCKED_ERROR : MARKET_MESSAGES.LOAD_ERROR,
+          '',
+          `⏳ Cập nhật giá lần tới: **${nextResetText}** (<t:${nextResetUnix}:R>)`,
+        ].join('\n'),
+      )
+      .setFooter({ text: MARKET_MESSAGES.FOOTER_NOTE })
+      .setTimestamp(nowMs);
+
+    return {
+      embeds: [embed],
+      components: [MarketView.buildWebLinkRow()],
+    };
+  }
+
   static render(snapshot, selectedId, requestedPage = 0, { showAll = false } = {}) {
     const crop = snapshot.crops.find((item) => item.id === selectedId) ?? snapshot.crops[0];
     const hasMore = crop.codes.length > MARKET_CONFIG.DEFAULT_PREVIEW_LIMIT;

@@ -125,7 +125,11 @@ export class MarketService {
         const response = await this.fetchImpl(MARKET_CONFIG.API_URL, {
           signal: AbortSignal.timeout(MARKET_CONFIG.FETCH_TIMEOUT_MS),
         });
-        if (!response.ok) throw new Error(`Gameta HTTP ${response.status}`);
+        if (!response.ok) {
+          const error = new Error(`Gameta HTTP ${response.status}`);
+          error.status = response.status;
+          throw error;
+        }
 
         const data = await response.json();
         if (

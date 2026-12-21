@@ -26,8 +26,11 @@ export function attachMarketCollector(message, initialSnapshot, initialState) {
           await component.editReply(state.message);
         } catch (refreshError) {
           console.error('Lỗi làm mới chợ:', refreshError.message);
+          const fallback = MarketView.buildFallbackMessage({
+            isBlocked: refreshError?.status === 403,
+          });
           await component
-            .followUp({ content: MARKET_MESSAGES.LOAD_ERROR, flags: DISCORD_FLAGS.EPHEMERAL })
+            .followUp({ ...fallback, flags: DISCORD_FLAGS.EPHEMERAL })
             .catch(() => {});
         }
         return;
@@ -95,11 +98,11 @@ export default {
       attachMarketCollector(message, snapshot, state);
     } catch (error) {
       console.error('Không thể tải chợ:', error.message);
-      const content = MARKET_MESSAGES.LOAD_ERROR;
+      const fallback = MarketView.buildFallbackMessage({ isBlocked: error?.status === 403 });
       if (interaction.deferred) {
-        await interaction.editReply({ content });
+        await interaction.editReply(fallback);
       } else {
-        await interaction.reply({ content, flags: DISCORD_FLAGS.EPHEMERAL });
+        await interaction.reply({ ...fallback, flags: DISCORD_FLAGS.EPHEMERAL });
       }
     }
   },
